@@ -1,0 +1,31 @@
+# Exact versions the benchmarks passed with. Change only on purpose: rerun the smoke benchmarks (pytest in
+# tests) before committing a change here, and add a CHANGELOG entry if a number changes.
+ngsolve==6.2.2608
+# MKL exists only for x86 (same marker as pyproject.toml); on Apple Silicon Apple Accelerate takes its place.
+mkl==2026.2.0; platform_machine == "x86_64" or platform_machine == "AMD64"
+numpy==2.5.4
+scipy==1.18.1
+# The computer's memory and what the process holds, for ps.limit_memory (phofo_sim/environment.py).
+psutil==7.2.2
+# Planar geometry (distances, overlaps, clipping) for geom.slab. Needs only numpy.
+shapely==2.2.0
+# Reads GDS layouts for geom.slab.from_gds (optional: only that function needs it). Needs only numpy.
+gdstk==1.0.2
+matplotlib==3.11.2
+pytest==9.2.0
+pytest-xdist==3.8.0
+# The example notebooks (examples/) are the manual; the test suite runs them.
+jupyterlab==4.6.5
+ipykernel==7.4.0
+nbformat==5.11.1
+nbclient==0.11.0
+# Commits notebooks without their outputs (a git filter, see CONTRIBUTING.md, "Setting up").
+nbstripout==0.9.1
+# Formatting and lint checks; settings in pyproject.toml ([tool.ruff]). Pinned: format output changes between versions.
+ruff==0.15.12
+# The documentation site (docs/, README "Documentation"). Pinned: another version of Sphinx or the
+# theme changes every page of it.
+sphinx==9.2.0
+numpydoc==1.11.0
+pydata-sphinx-theme==0.24.0
+myst-nb==1.4.0

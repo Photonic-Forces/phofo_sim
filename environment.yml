@@ -1,0 +1,14 @@
+# One-command setup with conda:  conda env create -f environment.yml
+#
+# Only Python itself comes from conda. Everything else comes from pip, through requirements.txt.
+# Do NOT add mkl, numpy or scipy to the conda list: the environment would then hold two MKL builds,
+# and the PARDISO wrapper (phofo_sim/linalg/pardiso.py) loads whichever mkl_rt it finds first.
+name: phofo_sim
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      - -r requirements.txt
+      - -e .

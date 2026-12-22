@@ -1,0 +1,151 @@
+# The DOI is the one of this version on Zenodo: a new version has another.
+cff-version: 1.2.0
+message: "If you use phofo_sim in published work, please cite the version you used, as below."
+type: software
+title: "phofo_sim: 3D finite-element simulations of nanophotonic, nanomechanical and optomechanical devices"
+abstract: >-
+  phofo_sim is an open-source Python package for simulating nanophotonic, nanomechanical and optomechanical devices.
+  It solves the 3D equations by the finite-element method, using the NGSolve finite-element library and its mesher
+  Netgen. It computes optical and mechanical eigenmodes, Bloch bands, the optomechanical coupling g0, prestressed and
+  thin-film structures, driven responses and waveguide ports, heat with photothermal forces and thermo-optic shifts,
+  and piezoelectricity. Every solver is checked against exact solutions and published results. It was originally
+  developed in the Photonic Forces group at AMOLF, Amsterdam.
+authors:
+  - family-names: Jansen
+    given-names: Menno Henricus
+    affiliation: "AMOLF, Amsterdam, the Netherlands"
+    orcid: "https://orcid.org/0009-0009-3124-0350"
+  - family-names: Verhagen
+    given-names: Ewold
+    affiliation: "AMOLF, Amsterdam, the Netherlands"
+    orcid: "https://orcid.org/0000-0002-0276-8430"
+version: 0.4.1
+date-released: 2026-12-22
+doi: 10.5281/zenodo.25537742
+license: Apache-2.0
+repository-code: "https://github.com/Photonic-Forces/phofo_sim"
+keywords:
+  - finite element method
+  - NGSolve
+  - optomechanics
+  - nanophotonics
+  - nanomechanics
+  - photonic crystals
+  - heat transfer
+references:
+  - type: report
+    title: "C++11 Implementation of Finite Elements in NGSolve"
+    authors:
+      - family-names: Schöberl
+        given-names: Joachim
+    institution:
+      name: "TU Wien, Institute for Analysis and Scientific Computing"
+    number: "30/2014"
+    year: 2014
+  - type: article
+    title: "NETGEN: An advancing front 2D/3D-mesh generator based on abstract rules"
+    authors:
+      - family-names: Schöberl
+        given-names: Joachim
+    journal: "Computing and Visualization in Science"
+    volume: 1
+    start: 41
+    end: 52
+    year: 1997
+    doi: "10.1007/s007910050004"
+  - type: data
+    title: "Data and simulations files for the article \"Quasinormal-mode perturbation theory for dissipative and dispersive optomechanics\""
+    authors:
+      - family-names: Primo
+        given-names: André
+      - family-names: Carvalho
+        given-names: Natália
+      - family-names: Kersul
+        given-names: C.
+      - family-names: Frateschi
+        given-names: Newton C.
+      - family-names: Wiederhecker
+        given-names: Gustavo S.
+      - family-names: Alegre
+        given-names: Thiago P. Mayer
+    publisher:
+      name: Zenodo
+    year: 2020
+    doi: "10.5281/zenodo.3981647"
+    license: CC-BY-4.0
+  - type: data
+    title: "Data and simulations files for the article \"Accurate modeling and characterization of photothermal forces in optomechanics\""
+    authors:
+      - family-names: Primo
+        given-names: André
+      - family-names: Kersul
+        given-names: C.
+      - family-names: Benevides
+        given-names: Rodrigo
+      - family-names: Carvalho
+        given-names: Natália
+      - family-names: Ménard
+        given-names: Michaël
+      - family-names: Frateschi
+        given-names: Newton C.
+      - family-names: De Assis
+        given-names: Pierre-Louis
+      - family-names: Wiederhecker
+        given-names: Gustavo S.
+      - family-names: Alegre
+        given-names: Thiago P. Mayer
+    publisher:
+      name: Zenodo
+    year: 2020
+    doi: "10.5281/zenodo.5076558"
+    license: CC-BY-4.0
+  - type: data
+    title: "Influence of thermal effects on the optomechanical coupling rate in acousto-optic cavities"
+    authors:
+      - family-names: Ortiz Fernández
+        given-names: R.
+      - family-names: Mercadé Morales
+        given-names: Laura
+      - family-names: Grau Martínez
+        given-names: Alberto
+      - family-names: Navarro-Urrios
+        given-names: Daniel
+      - family-names: Martínez Abietar
+        given-names: Alejandro
+    publisher:
+      name: Zenodo
+    year: 2024
+    doi: "10.5281/zenodo.10477620"
+    license: CC-BY-4.0
+  - type: data
+    title: "Data and code for the article \"Hierarchical tensile structures with ultralow mechanical dissipation\""
+    authors:
+      - family-names: Bereyhi
+        given-names: Mohammad J.
+      - family-names: Beccari
+        given-names: Alberto
+      - family-names: Groth
+        given-names: Robin
+      - family-names: Fedorov
+        given-names: Sergey A.
+      - family-names: Arabmoheghi
+        given-names: Amirali
+      - family-names: Kippenberg
+        given-names: Tobias J.
+      - family-names: Engelsen
+        given-names: Nils J.
+    publisher:
+      name: Zenodo
+    year: 2022
+    doi: "10.5281/zenodo.5873961"
+    license: CC-BY-4.0
+  - type: article
+    title: "Refractiveindex.info database of optical constants"
+    authors:
+      - family-names: Polyanskiy
+        given-names: Mikhail N.
+    journal: "Scientific Data"
+    volume: 11
+    start: 94
+    year: 2024
+    doi: "10.1038/s41597-023-02898-2"

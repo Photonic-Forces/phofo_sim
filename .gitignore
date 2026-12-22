@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+
+# Saved runs (ps.save): fields and meshes are large
+runs/
+*_runs/
+*.npz
+*.npy
+*.vol
+*.vol.gz
+*.h5
+*.pkl
+*.vtu
+
+# Output of the validation scripts (validation/<topic>/results/): measured on the machine that ran them
+validation/**/results/
+
+# Output of a run that has not finished
+*.tmp
+
+# Documentation: the built site, the reference pages written from the code, the copies of the example notebooks
+# with their output (the tutorial), and the copies of the validation record. All are made by the build.
+docs/_build/
+docs/api/
+docs/tutorial/
+docs/validation/
+
+# Model and data files of other software do not belong in this repository
+*.mph
+*.mphbin
+*.m
+*.mat
+
+# Editors and operating systems
+*~
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

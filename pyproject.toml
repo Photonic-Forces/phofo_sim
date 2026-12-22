@@ -1,0 +1,89 @@
+# The phofo_sim package: what it needs, with loose version ranges.
+# The exact versions the benchmarks passed with are in requirements.txt.
+#
+# Install (from the repository root):
+#     pip install -r requirements.txt
+#     pip install -e .
+
+[build-system]
+requires = ["setuptools>=77"]  # 77: the licence as an SPDX expression (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phofo_sim"
+version = "0.4.1"
+description = "3D finite-element simulations of nanophotonic, nanomechanical and optomechanical devices, on NGSolve"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Menno Jansen" }, { name = "Ewold Verhagen" }]
+keywords = ["finite element method", "NGSolve", "optomechanics", "nanophotonics", "nanomechanics", "heat transfer"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+requires-python = ">=3.11"
+dependencies = [
+    "ngsolve>=6.2.2608",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "shapely>=2.1",
+    "matplotlib>=3.8",
+    "psutil>=5.9",
+    # MKL makes the fast PARDISO factorization possible. It only exists for x86 processors; on Apple Silicon
+    # Apple Accelerate takes its place, elsewhere slower solvers (see phofo_sim/linalg/direct.py).
+    "mkl>=2024; platform_machine == 'x86_64' or platform_machine == 'AMD64'",
+]
+
+[project.optional-dependencies]
+gds = ["gdstk>=0.9"]   # geom.slab.from_gds: a design from a GDS layout
+test = ["pytest>=8", "pytest-xdist", "nbformat", "nbclient", "ipykernel"]   # nbclient runs the example notebooks
+notebooks = ["jupyterlab", "ipykernel", "nbstripout"]   # nbstripout: commit notebooks without outputs
+dev = ["ruff==0.15.12"]   # the same version as requirements.txt: format output changes between versions
+view3d = ["pyvista[jupyter]>=0.49"]   # phofo_sim.view3d (a prototype): 3D views to rotate and zoom, also in notebooks
+docs = ["sphinx>=9", "numpydoc>=1.11", "pydata-sphinx-theme>=0.24", "myst-nb>=1.4"]   # the site in docs/: the tutorial and the reference (README.md, "Documentation")
+
+[project.urls]
+Documentation = "https://photonic-forces.github.io/phofo_sim/"
+Source = "https://github.com/Photonic-Forces/phofo_sim"
+Issues = "https://github.com/Photonic-Forces/phofo_sim/issues"
+Changelog = "https://github.com/Photonic-Forces/phofo_sim/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["phofo_sim*"]
+
+[tool.setuptools.package-data]
+"phofo_sim.benchmarks" = ["*.toml", "data/*.json"]
+"phofo_sim.linalg" = ["*.c"]  # accelerate_shim.c, compiled on first use on a Mac
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["manual", "geometry", ".*"]  # tests/manual and tests/geometry run only when named
+markers = [
+    "slow: left out of the default run, to keep it short (run with: pytest -m slow)",
+]
+# The whole default suite on 4 workers of pytest-xdist, grouped by file; any narrower or heavier run in one process
+# (tests/conftest.py, pytest_xdist_auto_num_workers).
+addopts = "-m 'not slow' -n auto --dist loadscope"
+
+# Formatting: ruff format with 120-character lines.
+#     ruff format .
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# ruff's default checks, plus sorted imports. Check with:  ruff check .   (--fix repairs most of it)
+extend-select = ["I"]
+# Allow l as a name: it is the usual fourth tensor index, as in C_ijkl.
+ignore = ["E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # the __init__ files import names to offer them, not to use them

@@ -1,0 +1,4 @@
+# Notebooks go into git without their outputs; the copy on disk keeps them. The filter itself is set up once per
+# clone (it lives in .git/config): see CONTRIBUTING.md, "Setting up".
+*.ipynb filter=nbstripout
+*.ipynb diff=ipynb

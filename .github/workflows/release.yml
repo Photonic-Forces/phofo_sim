@@ -1,0 +1,86 @@
+# A release: build the sdist and the wheel, then publish them on PyPI with Trusted Publishing (no API token).
+# Set up once:
+#   * on PyPI, add this repository and this workflow (release.yml) as a trusted publisher of phofo_sim, with the
+#     environment "pypi";
+#   * in this repository's settings, create the environment "pypi" with a required reviewer, so that a maintainer
+#     approves each upload.
+# A release is made by publishing a GitHub release on a tag such as v0.4.0, after the version in pyproject.toml
+# and CITATION.cff has been set to it. The DOI in CITATION.cff and README.md is reserved on Zenodo beforehand, so the
+# release is uploaded to that Zenodo draft by hand: Zenodo's own GitHub integration cannot use a reserved DOI, and
+# would make a second record. For the next version, reserve a DOI with "New version" on the same Zenodo record.
+#
+# A test of all this without a release: Actions > Release > "Run workflow". It builds the package as 0.4.0.dev<number
+# of the run> (a file name can be uploaded only once) and uploads it to TestPyPI, never to PyPI. Set up once, as
+# above but on test.pypi.org (a separate account) and with the environment "testpypi", which needs no reviewer.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install build twine
+      - name: Check that the tag is the package's version
+        if: github.event_name == 'release'
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          test "v$version" = "${{ github.event.release.tag_name }}"
+      - name: Give a test upload a version of its own
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          sed -i -E 's/^(version|__version__) = "([^"]+)"/\1 = "\2.dev${{ github.run_number }}"/' \
+            pyproject.toml phofo_sim/__init__.py
+          grep -HE '^(version|__version__) = ' pyproject.toml phofo_sim/__init__.py
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - name: Check that the changelog is in the package (setup.py)
+        run: python -m zipfile -l dist/*.whl | grep phofo_sim/CHANGELOG.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/phofo_sim
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/phofo_sim
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

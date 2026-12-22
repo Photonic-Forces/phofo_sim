@@ -1,0 +1,1480 @@
+# Reference values and tolerances for the benchmarks.
+#
+# Order of trust: analytic results first, then values published in peer-reviewed journals. Group simulations
+# (earlier models, the initial NGSolve exploration) are cross-checks only and never the pass/fail reference.
+#
+# The analytic cases compute their reference values in code (the exact formulas are in their modules); this file
+# holds their tolerances per level. "smoke" runs in the test suite in seconds to a minute; "full" is finer.
+
+[balram2014_disk]
+reference = "published simulation: Balram et al., Optica 1, 414 (2014), doi 10.1364/OPTICA.1.000414"
+location = "the microdisk g0 against radius (TE1,m and the radial breathing mode), R = 1 um; read off the figure (digitized), see BENCHMARK_DATA.md"
+kind = "simulated, digitized"
+what = "g0 of a whispering-gallery mode and the breathing mode: the sign and size of MB and PE in a second material; geom.disk, materials.GaAs"
+geometry = "complete: a free disk, R = 1 um, t = 220 nm"
+materials = "GaAs: (p11, p12, p44) = (-0.165, -0.14, -0.072), isotropic E = 85.9 GPa (Balram); nu, rho and n are literature values (materials/gaas.py)"
+radius_um = 1.0
+optical_wavelength_nm = 1550.0   # the TE1,m mode nearest this
+g_mb_kHz = 168.0
+g_pe_kHz = 198.0
+g0_kHz = 370.0                   # MB + PE: "comparable in magnitude, and of the same sign" (p. 417)
+
+# Measured 10 November 2026 at smoke level: TE1,7 at 194.21 THz, breathing mode 1.3808 GHz, MB 170.45, PE 195.59,
+# g0 366.04 kHz, same sign: 1.5%, 1.2% and 1.1% from the digitized values.
+[balram2014_disk.smoke]
+g_rel_tol = 0.1                  # digitized values, a few % uncertain
+
+[balram2014_disk.full]
+g_rel_tol = 0.06
+
+[chan2012_cavity]
+reference = "published simulation: Chan et al., Appl. Phys. Lett. 101, 081115 (2012), doi 10.1063/1.4747726"
+location = "p. 081115-3 (text): f_o, Q_o, Omega_m, m_eff, g0 = g_MB + g_PE"
+kind = "simulated"
+what = "the full chain: optics.solve, mechanics.solve, selectors, optomechanics.g0"
+geometry = "defect and mirror cells published; the taper is reconstructed (a fit to Fig. 2a), so loose tolerances"
+materials = "(C11, C12, C44) = (166, 64, 80) GPa; (p11, p12, p44) = (-0.094, 0.017, -0.051); n not given"
+optical_frequency_THz = 194.0
+optical_Q = 2.2e7            # radiation-limited; reported only (a smoke mesh cannot reach it)
+mechanical_frequency_GHz = 5.1
+effective_mass_fg = 136.0
+g0_kHz = 860.0               # reported only: the paper has MB and PE partly cancelling, see VALIDATION.md
+g_mb_kHz = -90.0
+g_pe_kHz = 950.0
+# Cross-check, reported only: the group's earlier model (before the dnx fix), at 5.135 GHz,
+# m_eff 136.7 fg (the group's files, unpublished). Its optical
+# mode, at eps = 12.1, from a result plot's title in its file (no solution saved); its g0 uses that frequency.
+group_optical_frequency_THz = 193.41
+group_g0_kHz = 1033.3
+group_g_mb_kHz = 66.4
+group_g_pe_kHz = 966.9
+
+[chan2012_cavity.smoke]
+frequency_rel_tol = 0.02
+mass_rel_tol = 0.1
+g_pe_rel_tol = 0.15
+g_mb_rel_tol = 0.35          # MB is small and sensitive to the reconstructed taper
+
+# Measured 9 November 2026 (full, medium mesh, with the then default tetrahedral box and 1.0 µm of air): f_o
+# 193.517 THz, f_m 5.1464 GHz, m_eff 136.7 fg, |g_PE| 968.1 kHz, |g_MB| 70.2 kHz; within 0.4% of the smoke values
+# except the surface form of MB (VALIDATION.md).
+[chan2012_cavity.full]
+frequency_rel_tol = 0.02
+mass_rel_tol = 0.1
+g_pe_rel_tol = 0.15
+g_mb_rel_tol = 0.35
+
+[mie_sphere]
+reference = "analytic: Mie resonance of a dielectric sphere (root of the exact characteristic equation)"
+what = "optics forms, radial PML, eigensolver, frequency units"
+quantities = ["mean frequency of the 2L+1 degenerate modes", "quality factor"]
+
+# With the PML 1.0 µm thick (9 November 2026): smoke 5.5e-4 in f, 7.7e-3 in Q; full 6.7e-5 in f, 4e-4 in Q.
+# The 0.3 µm PML before left Q 2.5% to 4.5% low (VALIDATION.md, "what sets its error").
+[mie_sphere.smoke]
+frequency_rel_tol = 3e-3
+quality_factor_rel_tol = 0.02
+# run_g0, dilation u = r. Measured 9 November 2026: below 8.4e-4 in every term, TE_5 and TM_5.
+g0_rel_tol = 3e-3
+# run_g0_complex, run_g0_coated (VALIDATION.md, "Complex coupling: exact answers on spheres"), L = 3 and 5, TE and TM.
+# Measured 11 December 2026: Re dω̃/ω̃ within 2.5e-3 of exact (g0_shift_abs_tol: an absolute error, per unit of the
+# motion, where a dilation shifts by -1); dκ/κ within 5.9e-2 (the volume form, the dilation of TE_3), 8.3e-3
+# (photoelastic) and 0.11 (the surface form, the dilation of TM_5), relative errors.
+g0_shift_abs_tol = 3e-3
+g0_kappa_rel_tol = 0.1
+g0_kappa_surface_rel_tol = 0.2
+# run_dipole: the power of a current element in free space. Measured 17 November 2026: below 1.6e-4.
+dipole_power_rel_tol = 2e-3
+# run_driven: AAA's poles and mode shapes against the eigensolve of the same discrete problem (measured 17 November
+# 2026: below 1e-10), and the coefficients on the eigenmodes against x_nᵀ b / (λ_n - λ) (7e-12). Both are the
+# solvers' accuracy, not the mesh's. A mode shape's 1 - |x̃ᵀ M x| is (Δλ / splitting)² / 2, with Δλ the pole's error
+# and the splitting to the nearest mode of the triplet: here a 38th of the linewidth, 7e-12.
+aaa_eigenvalue_abs_tol = 1e-7
+aaa_mode_shape_abs_tol = 1e-7
+projection_abs_tol = 1e-8
+# run_mode_volume: 1/Ṽ on the z axis against the exact Mie field and norm, TE_3 and TE_5. Measured 15 December 2026:
+# |ratio - 1| below 3.8e-3, its phase below 1.1e-3 rad, the share of N in the sphere 1.9e-4 (TE_3, the PML's
+# reflection: 6e-7 with a PML of 2 µm). run_perturber, eq 4 against full solves: within 2.6% (the bead's size, as a²).
+mode_volume_abs_tol = 1e-2
+mode_volume_phase_abs_tol = 3e-3
+mode_volume_share_abs_tol = 1e-3
+perturber_rel_tol = 0.05
+
+[mie_sphere.full]
+frequency_rel_tol = 2e-4
+quality_factor_rel_tol = 5e-3
+g0_rel_tol = 3e-3  # measured 9 November 2026: below 4.5e-4 in every term, TE_5 and TM_5
+# run_g0_complex, run_g0_coated: measured 11 December 2026 (office desktop): Re dω̃/ω̃ within 1.3e-3 (5e-4 the volume
+# form), an absolute error; dκ/κ within 2.4e-3 on the coated sphere, 8.3e-3 photoelastic, and 5.9e-2 for the dilation of
+# TE_3 (2.9e-2 TM_3), which is the PML's reflection, not the mesh: it swings to -6.9e-2 with the PML 0.5 µm further out
+# (VALIDATION.md).
+g0_shift_abs_tol = 3e-3
+g0_kappa_rel_tol = 0.1
+g0_kappa_surface_rel_tol = 0.1
+dipole_power_rel_tol = 2e-3
+aaa_eigenvalue_abs_tol = 1e-7  # measured 20 November 2026 (a workstation): 3.5e-9
+# The finer mesh splits the triplet less: its closest two modes by a 190th of the linewidth, so a pole error of 3.5e-9
+# mixes them by 1.6e-3, and 1 - |x̃ᵀ M x| = 7.5e-7 (20 November 2026, a workstation). The mixing is AAA's, from 13 samples.
+aaa_mode_shape_abs_tol = 1e-5
+projection_abs_tol = 1e-8  # measured 20 November 2026 (a workstation): 5.7e-10
+# run_mode_volume, measured 15 December 2026: |ratio - 1| below 3.4e-3, phase below 2e-4 rad, share 1.9e-4 (TE_3's
+# PML, as at smoke). run_perturber: as at smoke, to 1e-3 (the bead's size, not the mesh).
+mode_volume_abs_tol = 1e-2
+mode_volume_phase_abs_tol = 1e-3
+mode_volume_share_abs_tol = 1e-3
+perturber_rel_tol = 0.05
+
+[elastic_box]
+reference = "analytic: standing waves in a rectangular box with roller (symmetry) conditions on all faces"
+what = "mechanics forms, anisotropic stiffness, per-component Dirichlet conditions, frequency units"
+quantities = ["the lowest mechanical frequencies"]
+
+# Measured 6 November 2026 (largest error of the compared modes): smoke 1.6e-5, full 1.1e-7.
+[elastic_box.smoke]
+frequency_rel_tol = 1e-4
+
+[elastic_box.full]
+frequency_rel_tol = 1e-6
+
+[piezo_statics]
+reference = "the PZT-4 strip in pure bending, exact (Ansys VM231 after Parton et al.); the PVDF bimorph, beam theory and the MathWorks plane-stress FE (after Hwang & Park 1993); the shear-actuated sandwich beam, Mahmud, IOSR J. Mech. Civ. Eng. 18(5), 22 (2021), arXiv 2110.11834 (simulated, after Benjeddou, Trindade & Ohayon 1997)"
+what = "piezo.static: tractions varying over a face, point supports, driven electrodes, layers of opposite poling, electrodes inside a solid"
+quantities = ["strip: u, φ, E at a corner", "bimorph: the tip deflection at 100 V", "shear beam: the tip deflection at 20 V"]
+ansys_potential_V = 27.378         # VM231's target for φ(l, h) - φ(0, 0)
+ansys_rel_tol = 1e-4               # the target's five digits
+mathworks_deflection_um = 32.90    # the bimorph's tip, MathWorks plane-stress FE
+mahmud_deflection_nm = 82.965      # the shear beam's tip with PZT-5H, Mahmud 2021, Sec. IV
+
+[piezo_statics.smoke]
+strip_rel_tol = 1e-8
+bimorph_elements_along = 25
+bimorph_order = 2
+bimorph_beam_rel_tol = 2e-2
+bimorph_fe_rel_tol = 2e-2
+shear_element_size = 4000.0
+shear_order = 2
+shear_rel_tol = 5e-2
+
+[piezo_statics.full]
+strip_rel_tol = 1e-8
+bimorph_elements_along = 50
+bimorph_order = 3
+bimorph_beam_rel_tol = 2e-2
+bimorph_fe_rel_tol = 1e-2
+shear_element_size = 2000.0
+shear_order = 3
+shear_rel_tol = 5e-2
+
+[pzt_cube]
+reference = "Boucher, Lagier & Maerfeld 1981 (measured, via Ansys VM175 and Abaqus Benchmarks 1.8.1); Abaqus C3D20E, 128 elements"
+what = "coupled modes with a shorted and a floating electrode, with Boucher's PZT-4 constants (Ansys VM175)"
+quantities = ["f_r and f_a of the two breathing modes"]
+resonance_kHz = [66.56, 88.01]
+antiresonance_kHz = [81.59, 93.41]
+abaqus_resonance_kHz = [65.1, 88.2]
+abaqus_antiresonance_kHz = [80.1, 93.7]
+measured_rel_tol = 3e-2
+abaqus_rel_tol = 5e-3
+
+[pzt_disks]
+reference = "Kunkel, Locke & Pikeroen, IEEE TUFFC 37, 316 (1990): their axisymmetric FE (linear triangles, 6 x 22), Ω = f/f0, f0 = 344.7 kHz"
+what = "series resonances of electroded PZT-5H disks against d/t: the coupled modes found as those that move when the electrodes open"
+quantities = ["Ω of modes 1 and 2"]
+rel_tol = 4e-2
+# [d/t, mode, Ω, how]: "printed" is in the text; "Fig. 2" read off the figure at 400-800 dpi (about ±0.012)
+points = [
+    [0.2, 1, 1.538, "printed"],
+    [1.0, 1, 1.36, "Fig. 2"],
+    [2.0, 1, 0.964, "Fig. 2"],
+    [2.0, 2, 1.548, "Fig. 2"],
+    [3.0, 1, 0.682, "Fig. 2"],
+    [3.0, 2, 1.408, "Fig. 2"],
+    [4.0, 1, 0.53, "Fig. 2"],
+    [4.0, 2, 1.215, "Fig. 2"],
+    [5.0, 1, 0.43, "Fig. 2"],
+    [5.0, 2, 1.036, "Fig. 2"],
+]
+
+[bulk_waves]
+reference = "analytic: the stiffened Christoffel equation, Γ = c n n + γγ / (ε0 n·ε n), in the same constants"
+what = "e, ε^S and their rotations, the Voigt bookkeeping of the coupling, a potential with Bloch phases and no electrode"
+quantities = ["the three bulk-wave speeds along a direction"]
+
+[bulk_waves.smoke]
+speed_rel_tol = 1e-5
+
+[bulk_waves.full]
+speed_rel_tol = 1e-7
+
+[surface_waves]
+reference = "the half-space by partial waves (surface_waves.half_space_speed), in the same constants; the speeds published in Aref et al., arXiv:1506.01631, Table I (after Datta 1986), and Royer & Valier-Brasier 2022, Table 3.1"
+what = "coupled u and φ on rotated crystals, open and grounded surfaces, φ in vacuum, Bloch phases on φ, the mirror parity of φ"
+quantities = ["v_open and v_short of the surface wave", "K² = 2 (v_open - v_short) / v_open"]
+# The half-space's speed against the published: in other constants (GaAs, quartz) 0.5%; LiNbO3 in Warner's
+# constants, the published tables' own, 0.1% in v and 2% in K² (the tables give K² to two digits).
+published_speed_rel_tol = 5e-3
+published_own_speed_rel_tol = 1e-3
+published_k2_rel_tol = 2e-2
+
+# Measured 15 December 2026: smoke, speeds within 1.8e-5, K² within 4.9e-4; full 2.1e-6 and 8.8e-5.
+[surface_waves.smoke]
+speed_rel_tol = 1e-4
+k2_rel_tol = 5e-3
+null_k2_abs_tol = 1e-6
+
+[surface_waves.full]
+speed_rel_tol = 2e-5
+k2_rel_tol = 1e-3
+null_k2_abs_tol = 1e-7
+
+[plate_waves]
+reference = "the exact plate (plate_waves.plate_speeds: the transfer matrix of the Stroh system), in the same constants"
+what = "coupled u and φ in thin plates: two electrical faces, φ on both sides, Lamb and SH waves mixed, several branches at one k"
+quantities = ["v_open and v_short of the lowest guided waves at one kh", "K² of each"]
+
+# The published LiNbO3 plates (plate_waves.ostrovskii, joshi_jin, kuznetsova), against the exact plate at any level.
+# Ostrovskii, Nadtochiy & Klymko, arXiv 0712.1566, Table 1: ZX-cut, 0.493 mm, k = 1/lambda = 0.10/mm, MHz
+ostrovskii_MHz = { SA1 = 3.6453, A1 = 4.3082, S1 = 7.1022, SS1 = 7.2573, S2 = 7.6129 }
+ostrovskii_rel_tol = 1e-3
+# Joshi & Jin, J. Appl. Phys. 70, 4113 (1991): Y-Z, m/s; the surface wave, and A0, S0 of the two plates (Sec. III,
+# both faces open at h/lambda = 250/52.5; Sec. II B, the top face shorted at h/lambda = 5)
+joshi_jin_m_per_s = { surface_open = 3487.8, surface_shorted = 3403.7, both_open_plate = [3482.36, 3494.68], top_shorted_plate = [3403.7, 3488.3] }
+joshi_jin_rel_tol = 3e-5
+# Kuznetsova et al., IEEE TUFFC 48, 322 (2001), Y-X: Table III, the SH0 wave, [hf, v open, v with one face shorted]
+# (m/s); Table IV, the A0 wave, open, [hf, v] (m/s)
+kuznetsova_sh0 = [
+    [234, 4360.0, 3599.2],
+    [345, 4382.8, 3634.1],
+    [440, 4393.6, 3668.7],
+    [557, 4403.1, 3712.5],
+    [636, 4408.9, 3741.8],
+    [737, 4413.7, 3777.6],
+    [962, 4424.0, 3848.7],
+    [1635, 4448.2, 3989.0],
+    [1678, 4450.0, 3996.1],
+]
+kuznetsova_a0 = [[550, 2240.0], [1750, 3190.0], [2250, 3360.0]]
+kuznetsova_tolerances = { open = 5e-4, shorted = 2e-4, k2_abs = 1e-3, a0 = 1e-3 }
+
+[plate_waves.smoke]
+speed_rel_tol = 1e-4
+k2_abs_tol = 1e-5
+
+[plate_waves.full]
+speed_rel_tol = 2e-5
+k2_abs_tol = 2e-6
+
+[chan2012_unit_cell]
+reference = "published simulation: Chan et al., Appl. Phys. Lett. 101, 081115 (2012), doi 10.1063/1.4747726"
+location = "Fig. 1c (optical bands) and Fig. 1e (mechanical bands); read off the figures (digitized), see BENCHMARK_DATA.md"
+kind = "simulated, digitized"
+what = "Bloch optics and mechanics of the nanobeam mirror cell: geom.nanobeam, bloch.solve, symmetry classes"
+geometry = "complete: (a, t, w, hx, hy) = (436, 220, 529, 165, 366) nm, hx and hy full axes (Fig. 1 caption)"
+materials = "(C11, C12, C44) = (166, 64, 80) GPa (Fig. 1 caption); n not given, so Silicon() at 1550 nm and 295 K"
+# "About" in the paper's text: the edges are read off a band diagram, a few % uncertain.
+optical_gap_at_X_THz = [174.0, 207.0]       # "quasi-gap at X for y-symmetric modes": PEC on y = 0, PMC on z = 0
+mechanical_gap_GHz = [3.05, 5.7]            # full gap of the y- and z-symmetric modes (symmetric on both planes)
+breathing_band_at_gamma_GHz = 6.1           # the band above the gap starts here at Γ
+# Cross-check, reported beside the comparison and not pass/fail: the group's earlier band model
+# (w = 530 nm, n = 3.48, 11 wavevectors from Γ to X). Read on 13 November 2026 from its
+# exports (the group's files, unpublished): PhotonicBandsOtherPMC.csv (the modes
+# of that class nearest 194 THz at X, below and above) and PhononicBands.csv (the gap that holds 5.16 GHz).
+group_optical_gap_at_X_THz = [176.166, 209.200]
+group_mechanical_gap_GHz = [3.0486, 5.6590]
+
+# Measured 6 November 2026 at smoke level: optical gap 173.7-206.4 THz, mechanical gap 3.058-5.672 GHz, breathing
+# band 6.067 GHz at Γ: all within 0.6% of the digitized values.
+[chan2012_unit_cell.smoke]
+relative_tolerance = 0.03
+
+[chan2012_unit_cell.full]
+relative_tolerance = 0.02
+
+[pennec2011_unit_cell]
+reference = "published simulation: Pennec et al., AIP Advances 1, 041901 (2011), doi 10.1063/1.3675799; Oudich et al., Phys. Rev. B 89, 245122 (2014), doi 10.1103/PhysRevB.89.245122"
+location = "Oudich p. 3 (text, Fig. 1b): full phononic gap in GHz; Pennec p. 4 and p. 6 (text, Figs. 2a, 3b): the gaps in reduced units"
+kind = "simulated"
+what = "Bloch optics and mechanics of the corrugated nanobeam cell: geom.corrugated_nanobeam.unit_cell, bloch.solve, all four mechanical classes"
+geometry = "complete: a = w = 500 nm, r = 0.3a, stubs 0.5a along the beam and a beyond each edge (we = 3a tip to tip), t = 0.44a = 220 nm (Pennec p. 7; Oudich Fig. 1a)"
+materials = "cubic Si (C11, C12, C44) = (165.7, 63.9, 79.62) GPa, rho 2331, n 3.47 (Pennec p. 2); orientation not given: [100] along the beam"
+full_phononic_gap_GHz = [3.54, 4.11]          # Oudich: "absolute band gap which ranges from 3.54 to 4.11 GHz"
+pennec_phononic_gap_reduced = [0.306, 0.355]  # reported only: Pennec's, in units of c_t / a
+transverse_sound_speed_m_per_s = 5844.0       # Pennec's c_t for those units
+oe_gap_reduced = [0.270, 0.337]               # Pennec's "oe" gap in a/lambda; only the lower edge is compared
+
+# Measured 25 November 2026 at smoke level (office desktop): full gap 3.532-4.106 GHz (-0.2%, -0.1%), lowest oe
+# band at X 0.264 (-2.1%); at full (a workstation): 3.512-4.066 GHz (-0.8%, -1.1%), 0.2645 (-2.0%). The upper oe edge: a
+# flat band near 0.29 here, which Pennec's Fig. 3b does not show.
+[pennec2011_unit_cell.smoke]
+relative_tolerance = 0.03
+
+[pennec2011_unit_cell.full]
+relative_tolerance = 0.03
+
+[safavi_naeini2014_crystal]
+reference = "published simulation: Safavi-Naeini et al., Phys. Rev. Lett. 112, 153603 (2014), doi 10.1103/PhysRevLett.112.153603"
+location = "p. 1 (text): full phononic gap 6.9-9.5 GHz, photonic pseudo-gap 185-235 THz for even slab modes; Fig. 1(b, c) bands"
+kind = "simulated"
+what = "Bloch optics and mechanics of a hexagonal crystal: geom.snowflake, bloch.solve on a rhombic cell, the light line"
+geometry = "(d, a, w) = (220, 500, 75) nm; r = 210 nm in the text but 200 nm in the Fig. 1 bands, so r = 200 is the pass/fail case and r = 210 is reported beside it; 'slightly rounded' corners without a radius, so sharp here"
+materials = "not given (MPB for the optics, finite elements for the mechanics), so Silicon() with x along [100]"
+# Two digits in the text: a few % uncertain.
+optical_pseudo_gap_THz = [185.0, 235.0]      # even (TE-like) modes below the light line: PMC on z = 0
+mechanical_gap_GHz = [6.9, 9.5]              # full gap: both classes of z = 0, the whole path Γ-M-K-Γ
+
+# Measured 10 November 2026, r = 200 nm. Smoke (3 steps per leg): optical 181.2-230.9 THz, mechanical 7.584-9.708 GHz.
+# The lower mechanical edge depends on the mesh: 7.584 (smoke), 7.450 (medium), 7.296 GHz (medium at order 3), with
+# the upper edge 9.708, 9.609, 9.502 GHz. So the smoke tolerance of the mechanical gap is loose (VALIDATION.md).
+# r = 210 nm: 6.648-9.344 GHz (smoke), 6.487-9.210 GHz (medium, order 3). With all six arm widths declared and
+# meshes that repeat (later the same day): smoke 181.2-230.9 THz, 7.524-9.664 GHz.
+[safavi_naeini2014_crystal.smoke]
+optical_rel_tol = 0.04
+mechanical_rel_tol = 0.12
+
+# Run on 11 November 2026: the lower edge of the mechanical gap is 5.5% high, outside its tolerance, and has
+# converged; the other edges pass (VALIDATION.md, "Safavi-Naeini 2014 crystal at full level").
+[safavi_naeini2014_crystal.full]
+optical_rel_tol = 0.03
+mechanical_rel_tol = 0.04
+
+[leijssen2017]
+reference = "published simulation: Leijssen, La Gala, Freisem, Muhonen & Verhagen, Nat. Commun. 8, 16024 (2017), doi 10.1038/ncomms16024; geometry from the group's files of the fabricated beam (unpublished)"
+location = "Sec. 2.1 (simulated g0, m_eff, x_zpf, domega/dx; read from arXiv 1612.08072); the group's files of the fabricated beam, unpublished (geometry, simulated results)"
+kind = "simulated (the paper's), and the measured wavelength; the group's earlier model is reported only"
+what = "geom.sliced_nanobeam.cavity with supports and anchors; optics.solve, mechanics.solve, g0 (moving boundary)"
+geometry = "complete from the group's earlier models: 16 um beam, 650 nm wide, 250 nm thick, rails 120 nm, slit 45 nm, 16 trapezoidal holes each side; pads 18.8 x 15 um with a 3 x 9 um hole behind a 0.4 um bar, two 1 um crutches; clamped on the anchors the 3.8 um undercut leaves (derived)"
+materials = "isotropic Si, E 170 GPa, nu 0.28, rho 2329, eps 11.7 (the paper's simulation); no photoelastic constants"
+g0_MHz = 35.0                  # "simulated expectation", moving boundary
+effective_mass_pg = 1.5
+x_zpf_fm = 43.0
+domega_dx_THz_per_nm = 0.8     # |d omega_c / dx| / 2 pi
+group_optical_THz = 203.56    # reported only; the group's optical model, solution 1: 2.0356E14 + 4.3078E9 i Hz
+measured_wavelength_nm = 1457.5  # what the optical frequency is compared with: the paper gives no simulated one
+measured_g0_MHz = [24.7, 25.4]
+# the two in-plane modes (the half-beams) at 3 K, read off the peaks of Leijssen's thesis (AMOLF 2017), Fig. 5.2a, to
+# about 0.2 kHz; "around 3.2 MHz and 3.4 MHz" at room temperature (p. 137)
+measured_MHz = [3.2187, 3.3412]
+# the device layer from above in the thesis's Fig. 3.17a (the same structure, 10 kV): the oxide pillars' edges
+# 4.0 to 4.5 um in from the slab's edges and the slots, the slots 2.2 to 2.3 um wide (not the earlier model's 3 um)
+sem_undercut_um = 4.2
+sem_slot_um = 2.3
+
+[leijssen2017.smoke]
+optical_rel_tol = 0.02
+g0_rel_tol = 0.15
+mass_rel_tol = 0.15
+
+[leijssen2017.full]
+optical_rel_tol = 0.02         # a fabricated device: ours is 1.0% below the measured frequency at both levels
+g0_rel_tol = 0.1
+mass_rel_tol = 0.1
+
+[lagala2022]
+reference = "measured: La Gala, Mathew, Neveu & Verhagen, J. Phys. D 55, 225101 (2022), doi 10.1088/1361-6463/ac569d; the layout of the fabricated devices (the group's files, unpublished)"
+location = "Fig. 5 caption (10 um notch: a, b, c); Fig. 5(c) (a/b at each notch); the layout of the fabricated devices (the group's files, unpublished)"
+kind = "measured (the paper's simulation is only a plot)"
+what = "geom.sliced_nanobeam.cavity with notches, arms and anchors; mechanics.solve of the first differential and common in-plane modes"
+geometry = "complete from the layout: 30 um beam, 650 nm wide, 220 nm thick, rails 120 nm, slit 65 or 70 nm, 29 trapezoidal holes each side; notch 217 nm wide; arms 0.8 x 14 um with 3.5 um corner squares; clamped at the bulk's edge (derived: its undercut is not known); the fabricated magnification (1.00, 1.02 or 1.04) not recorded"
+materials = "cubic Si, [100] along the beam (the group's orientation; not stated in the paper); until 16 December 2026 isotropic, E 170 GPa, nu 0.28, as the simulation of Leijssen 2017"
+paper_10um_MHz = { differential = 2.56, common = 1.94 }   # a and b; c = 8.66 MHz, the third-order differential
+# a/b measured, three devices averaged: Fig. 5(c), Delta Omega / Omega_mean read by pixel (+-0.003) and turned into
+# a/b = (2 + d) / (2 - d); d = 0.0067, 0.0346, 0.0939, 0.293. The paper's simulation there: 1.016, 1.044, 1.077, 1.370
+fig5c_ratio = { "0" = 1.007, "1" = 1.035, "3" = 1.0985, "10" = 1.343 }
+
+[lagala2022.smoke]
+frequency_rel_tol = 0.1    # measured devices: the slit, the magnification and the bulk's undercut not known
+ratio_rel_tol = 0.03       # a/b against Fig. 5(c): the reading +-0.3%, the devices' spread
+
+[lagala2022.full]
+frequency_rel_tol = 0.1
+ratio_rel_tol = 0.03
+
+[transmission]
+reference = "exact: a lossless straight waveguide (T = 1, R = 0, phase βL); the eigenmode and coupled-mode theory for the cavity"
+what = "driven.ports: port modes, launch and measurement; ports.mirror_two_port; AAA on a measured transmission"
+quantities = ["T, R and the phase of S21 of a straight guide", "the pole, peak and width of a cavity's transmission"]
+
+# Measured 17 November 2026 (smoke): straight guide |T - 1| below 3e-4, R below 6e-6, phase within 6e-3 rad.
+[transmission.smoke]
+transmission_abs_tol = 2e-3
+reflection_abs_tol = 1e-4
+phase_abs_tol = 2e-2
+pole_rel_tol = 1e-6
+pole_q_rel_tol = 1e-2
+cmt_rel_tol = 2e-2
+projection_abs_tol = 1e-8
+aaa_abs_tol = 1e-5
+
+[transmission.full]
+transmission_abs_tol = 1e-3
+reflection_abs_tol = 1e-4
+phase_abs_tol = 1e-2
+pole_rel_tol = 1e-6
+pole_q_rel_tol = 1e-2
+cmt_rel_tol = 2e-2
+projection_abs_tol = 1e-8
+aaa_abs_tol = 1e-5
+
+# Photothermal forces. Recorded 23 November 2026, before any code: the analytic cases compute their references in
+# code, the published ones are below with where each value was read (BENCHMARK_DATA.md, "Photothermal forces").
+# Tolerances marked provisional have not been run yet.
+
+[heated_bar]
+reference = "analytic: 1D heat conduction in a bar, T = 0 at both ends, insulated sides, uniform source (exact in a 3D box)"
+what = "thermal forms, Dirichlet at outer, mirror planes, units; thermal.respond static and driven; thermal.modes"
+quantities = [
+    "static T(x) = P x (L - x) / (2 k A L)",
+    "driven T = q / (-i Omega rho c_p) [1 - cosh(gamma (x - L/2)) / cosh(gamma L / 2)], gamma^2 = -i Omega rho c_p / k",
+    "mode times tau_n = rho c_p L^2 / (k pi^2 n^2)",
+    "R_th of a uniform source, L / (12 k A)",
+]
+
+# Measured 23 November 2026: the static field is exact in the element space (quadratic in x), 2e-14; smoke (order 3,
+# 411 unknowns) driven 2.1e-6, τ_0..3 within 3.7e-5; full (order 4, 3200 unknowns) driven 3.2e-9, τ_0..5 within
+# 2.8e-7. Under a second each.
+[heated_bar.smoke]
+static_rel_tol = 1e-10
+driven_rel_tol = 2e-5
+tau_rel_tol = 2e-4
+
+[heated_bar.full]
+static_rel_tol = 1e-10
+driven_rel_tol = 1e-7
+tau_rel_tol = 2e-6
+
+[duh2020]
+reference = "published model: Duh, Nagasaki, Tang, Wu, Cheng, Yen, Ding, Nishida, Hotta, Yang, Lo, Chen, Fujita, Chang, Lin, Takahara & Chu, Nat. Commun. 11, 4101 (2020), doi 10.1038/s41467-020-17846-6; correction 11, 5136"
+location = "Methods, p. 8 (the thermal model, Table 1), Fig. 4b (p. 6; the dots' colours read off at 400 dpi)"
+kind = "two routes, pass/fail; their Fig. 4b as context (Table 1 read as curves in T: quartz and air from their refs. 42-43; the oil's held)"
+what = "thermal.transient from a warm start (initial=) against the reduced model's impulse response; the cooling along silicon's and quartz's k(T)"
+geometry = "a silicon block 290 x 290 x 150 nm on a quartz half-sphere of 1 um under an oil half-sphere, both at the bath"
+materials = "Silicon k along silicon_thermal, rho c_p 2329 x 712 held; quartz k along NSRDS-8 fused quartz (fused_silica_thermal), rho 2648, c_p 739 held; crystalline quartz 8.7 as a variant; oil 1050, 1760, 0.14 held; under light air along Lemmon 2004 (air_thermal)"
+quantities = [
+    "the block's mean from 1200 K above the bath, constants at 300 K: the stepper against sum phi_k beta_k E exp(-lambda_k t)",
+    "context: the mean along the curves against Fig. 4b's colours, 0.1-7.5 ns, on Table 1's quartz and on crystalline quartz",
+    "under CW light (duh2020_steady.run): the crossing of sigma_abs(T) (their Eqs. 1-2) with the block's heating against the root by direct solves",
+    "context: Delta T against intensity of blocks 100, 170, 190 nm on Table 1's quartz and on crystalline quartz against Fig. 3e-g's colours",
+]
+
+[duh2020.smoke]
+crossing_rel_tol = 2e-2  # on the rise (14 December, office desktop, air and quartz along T): 3.6e-4; 7.6e-3 with them held (13 December)
+routes_rel_tol = 1e-5  # office desktop 14 December, Table 1's quartz: 2.8e-7 at 7.5 ns; 9.4e-7 on crystalline (12 December)
+
+[duh2020.full]
+crossing_rel_tol = 1e-2  # on the rise (a workstation, 14 December, air and quartz along T): 6.0e-4; held, 5.4e-3 (12 December)
+routes_rel_tol = 1e-5  # a workstation, 14 December, Table 1's quartz: 5.9e-7 at 7.5 ns (7.5e-7 on crystalline, 12 December)
+
+[fiedler2025]
+reference = "published model: Fiedler, Monin, Sugimoto, Fujii, Albrecht & Polman, ACS Photonics 12, 5668 (2025), and its SI"
+location = "SI Table S1 and pp. S7-S9 (the model); p. 5672 and SI Fig. S9 (670 K at 3 nm^2, at least 450 K at 2,827 nm^2); 585 C measured"
+kind = "exact (the radial law in the membrane) pass/fail; the paper's numbers as context"
+what = "thermal.respond on a sphere touching a 15 nm film on a nm^2 patch; the square's far field as h on a disk's rim"
+geometry = "a silicon sphere R = 125 nm on a 15 nm Si3N4 membrane, 10 um square (a disk of 0.5 um and its conformal radius)"
+materials = "Table S1: Si k 148, 2330, 710; Si3N4 k 32, 3440, 700; sigma_abs 40,010 nm^2; 80% of 9.6 mW in a spot of r = 600 nm"
+quantities = [
+    "the membrane at r = 0.25 and 0.4 um against P ln(rho/r)/(2 pi k t)",
+    "the rise at 2,827 nm^2 against 450 K (context); at 3 and 100 nm^2 against 670 K and the measured 565 K (notes)",
+]
+
+[fiedler2025.smoke]
+membrane_rel_tol = 1e-6  # office desktop 12 December: 4e-8
+
+[fiedler2025.full]
+membrane_rel_tol = 1e-7  # a workstation, 12 and 14 December: 3.9e-8
+
+[heat_in_time]
+reference = "analytic: heat in time (a heated bar; a half-space under a flux and a Gaussian pulse; a Gaussian spot; a radiating plate); thermal.reduce, thermal.invert and thermal.transient against the exact solutions (the radiating plate: benchmarks/radiating_plate.py, its tolerances here)"
+what = "the reduced model (rational Krylov), the inverse Laplace transform (Talbot), the stepper, pulse shapes, surface sources in time, radiating faces"
+quantities = [
+    "heated bar, step and rectangle: T = sum a_n cos((2n+1) pi x / L) (1 - exp(-t / tau_n))",
+    "half-space, constant flux: T = (2 F0 / k) sqrt(kappa t) ierfc(x / 2 sqrt(kappa t))",
+    "1D Gaussian pulse: T(0,t) = (1/sqrt(pi k rho c)) int q(t') (t - t')^(-1/2) dt'; its peak and the peak's time against the quadrature's own (2.1524 F / (pi sqrt(k rho c tau)) at t - t0 = 0.5409 tau); Shayduk & Gaal 2020 Eq. 16 print 2.15 at 0.54 (notes)",
+    "3D Gaussian spot: T(0,0,t) = (1/(rho c sqrt(pi kappa))) int q0(t - s) s^(-1/2) d^2/(d^2 + 4 kappa s) ds",
+    "radiating plate held at its edges: 1/tau = kappa (2 pi^2/L^2 + beta^2), beta tan(beta h/2) = h_rad/k; Piller et al. 2020 Eq. 4 in the thin limit",
+    "radiating plate heated uniformly: eps sigma ((T0 + dT_s)^4 - T0^4) = q h/2, dT = dT_s + q (h^2/4 - z^2)/2k, and its profile dT(0) - dT(h/2) = q h^2/8k; switched on, the lumped rho c h dT/dt = q h - 2 eps sigma ((T0 + T)^4 - T0^4)",
+]
+
+# Set from the first runs: smoke on the office desktop, full on a workstation (11 December 2026); VALIDATION.md, "Heat in time against exact answers".
+# Until 11 December (17:00) the models solved at order 2 at both levels (the level's order only curved the mesh); at
+# their own order (smoke 3) on the office desktop: bar 4e-5, slab 1.1e-5, spot 3.6e-4 (Laplace at 2.5 tau 2.1e-3),
+# the plate's mode 4e-9; the stepped plate 2e-6 (the stepper's 1e-6 per step). Full at order 4: a workstation, 11 and 12
+# December, and the bar and slab after the reduced model's fix on the office desktop, 12 December.
+[heat_in_time.smoke]
+stepper_tolerance = 1e-6  # thermal.transient's error per step (run_stepped)
+bar_rel_tol = 5e-4
+balance_tol = 1e-6
+slab_rel_tol = 5e-3
+shayduk_tol = 5e-4  # against the quadrature's own peak (13 December, office desktop): 2.1e-6; its time 6.4e-4 of 4x this (the output grid)
+spot_rel_tol = 5e-3
+radiating_rel_tol = 1e-6
+radiating_profile_tol = 1e-6  # the profile through the thickness, 3.4e-5 K on 300 K (13 December, office desktop): 9.0e-10, 7.5e-10
+radiating_stepped_tol = 1e-5
+
+[heat_in_time.full]
+stepper_tolerance = 1e-7  # thermal.transient's error per step (run_stepped)
+bar_rel_tol = 3e-5  # order 4, the reduced model's space fixed (12 December, office desktop: 3,200 unknowns): 3.5e-6, Laplace 2e-7
+balance_tol = 1e-9  # the same: 4.8e-12 (was 5.2e-7 on a workstation, the model incomplete); the insulated bar 3.5e-14
+slab_rel_tol = 1e-4  # 9e-6 by both routes (a workstation 11 December, office desktop 12 December)
+shayduk_tol = 5e-4  # against the quadrature's own peak (a workstation, 14 December): 2.0e-6; its time 6.4e-4 of 4x this (the output grid, as at smoke)
+spot_rel_tol = 5e-3
+radiating_rel_tol = 1e-8  # a workstation, 12 December, order 4: 3e-13 (tetrahedra), 3e-15 (prisms)
+radiating_profile_tol = 1e-7  # a workstation, 14 December: 7.5e-10 on both meshes (the round-off of 300 K over 3.4e-5 K is 2e-9)
+radiating_stepped_tol = 1e-6  # a workstation, 12 December: 3.0e-7 at the stepper's 1e-7
+
+[heat_interfaces]
+reference = "analytic: heat across interfaces (a sphere in a medium, a nanosphere cooling through G, a metal film on glass under a modulated spot); the interface conductance of thermal (interfaces) against exact solutions"
+what = "an interface conductance G on named internal faces (a compound space, one H1 space per part), thermal.respond, reduce, invert and transient; stacks in prisms (mesh.film.extrude_stack)"
+quantities = [
+    "sphere heated uniformly in an infinite medium (Goldenberg & Tranter 1952): steady A(R^2 - r^2)/(6 K1) + A R^2/(3 K2) inside, A R^3/(3 K2 r) outside; in time the Laplace solution along its branch cut",
+    "the sphere through G R/K2 = 1000: + P/(4 pi R^2 G)",
+    "nanosphere cooling through G after a flash: the same Laplace solution; Juve et al. 2009 Eq. 6 in the lumped limit (1e-6)",
+    "metal on glass, modulated Gaussian spot: Feldman's recursion in Hankel space (Cahill 2004, Eqs. 9, 14-18), T = 0 below the glass; through G and through a layer d thick with k = G d",
+]
+
+# Smoke from the office desktop, 11 December 2026; full from a workstation, 11 and 12 December (VALIDATION.md, "Heat across interfaces").
+[heat_interfaces.smoke]
+stepper_tolerance = 1e-6
+sphere_rel_tol = 3e-3  # the mesh: the sphere in a medium up to 1.1e-3, the nanosphere up to 1.5e-3 (at 10 tau_G)
+sphere_stepped_tol = 3e-3  # the stepper as the reduced model, 1.5e-3
+stack_rel_tol = 3e-4  # 1.2e-4
+
+[heat_interfaces.full]
+stepper_tolerance = 1e-7
+sphere_rel_tol = 1e-4  # a workstation, 12 December, order 3: sphere in a medium 1.3e-5, nanosphere 1.8e-5 (order 2: 1.1e-3)
+sphere_stepped_tol = 1e-4  # a workstation, 12 December: 1.8e-5
+stack_rel_tol = 1e-5  # a workstation, 11 December: 2.4e-6
+
+[thermal_strain]
+reference = "analytic: thermal eigenstrain alpha T in a box (uniform and linear T) and a uniformly heated clamped-clamped beam"
+what = "the thermal eigenstress -c : alpha T in mechanics.release, signs, anisotropic Si, thermal stress as prestress"
+quantities = [
+    "uniform T, rollers on three mirror faces: u = alpha T r and sigma = 0",
+    "uniform T, rollers on all six faces: sigma = -c : (alpha I) T",
+    "T linear in z, free: curvature alpha dT/dz and sigma = 0 (isotropic)",
+    "heated clamped beam: sigma_xx = -E alpha T away from the clamps; its frequency shift as in stressed_beam",
+]
+
+[thermal_strain.smoke]
+stress_rel_tol = 1e-6       # provisional: exact in the element space
+displacement_rel_tol = 1e-6 # provisional
+beam_stress_rel_tol = 2e-2  # provisional: away from the clamps
+frequency_rel_tol = 1e-2    # provisional
+
+[thermal_strain.full]
+stress_rel_tol = 1e-8
+displacement_rel_tol = 1e-8
+beam_stress_rel_tol = 1e-2
+frequency_rel_tol = 5e-3
+
+[photothermal_overlap]
+reference = "exact identity: the static thermal displacement equals the sum over mechanical modes of f_n u_n / (m_n Omega_n^2), with f_n the photothermal force (volume + surface); and the thermal-mode sum equals the direct solve"
+location = "Primo et al. 2021, Fig. 1c, d (the same test on their disk)"
+what = "the overlap integral alpha int tr(sigma^x) T dV including its surface term; thermal.modes against thermal.respond"
+quantities = ["static displacement from the modal sum against the direct release", "the volume-only force does not reproduce it", "sum over thermal modes against the direct solve"]
+
+[photothermal_overlap.smoke]
+modal_sum_rel_tol = 2e-2      # provisional: truncated mechanical modal sum
+thermal_modes_rel_tol = 1e-2  # provisional
+
+[photothermal_overlap.full]
+modal_sum_rel_tol = 1e-2
+thermal_modes_rel_tol = 1e-3
+
+[thermoelastic_damping]
+reference = "analytic: Zener (1937), Q^-1 = Delta_E Omega tau / (1 + Omega^2 tau^2), Delta_E = E alpha^2 T0 / (rho c_p), tau = rho c_p h^2 / (pi^2 k); Lifshitz & Roukes, PRB 61, 5600 (2000), the exact form for a thin beam"
+what = "the complex thermal response and the overlap integral run backwards: strain heats, heat pushes"
+quantities = ["Q^-1 of the fundamental flexural mode of a clamped-clamped beam against Lifshitz-Roukes, over Omega tau = 0.1 ... 10"]
+
+# Measured 23 November 2026 (benchmarks/thermoelastic_damping.py, beams of 15, 26, 45 µm, Ωτ = 3.0, 1.0, 0.34):
+# +6.0%, -1.8%, -2.3% at smoke (1.3k to 3.2k thermal unknowns, 2 s), and +5.6%, -1.9% with 33k to 73k unknowns:
+# converged in the mesh. What is left is the 3D beam against the thin-beam theory (a beam 0.15 µm wide: +4.2%,
+# -2.3%, -2.5%), so the tolerance is the same at both levels.
+[thermoelastic_damping.smoke]
+q_inverse_rel_tol = 8e-2
+
+[thermoelastic_damping.full]
+q_inverse_rel_tol = 8e-2
+
+[primo2021_disk]
+reference = "published simulation: Primo et al., APL Photonics 6, 086101 (2021), doi 10.1063/5.0055201; data Zenodo 5076558"
+location = "Fig. 2a-c; values recomputed from Fig2/Thermal_mode_analysis_1st.txt and RP_1st.txt (validation/photothermal/extract_primo2021.py), see BENCHMARK_DATA.md"
+kind = "simulated, from the authors' data"
+what = "the whole chain on a whispering-gallery disk: heat source of a travelling-wave mode in a pi/m wedge, a pedestal and substrate, f_pt with its volume and surface parts"
+geometry = "R = 6 um, t = 250 nm GaAs; Al0.7Ga0.3As pedestal 2 um tall, R_ped = 0.75 um (the arc outline approximated); 50 um Si substrate, T = 0 at its bottom"
+materials = "from the authors' model of Fig. 2 (Zenodo 5076558): GaAs rho 5317.6, c_p 330, k 55, alpha 5.7e-6, Lame 53.5/32.25 GPa; AlGaAs rho 4224, c_p 414, k 28.12, alpha 5.36e-6, Lame 96.42/30.44 GPa"
+kappa_abs_over_2pi_MHz = 965.0
+mechanical_frequency_MHz = 230.23
+g0_kHz = 23.57
+hbar_G_x_fN = 26.92
+f_pt_fN = [-0.39, 33.25]             # (re, im), first 200 thermal modes
+f_pt_volume_fN = [164.57, -273.91]
+f_pt_surface_fN = [-164.95, 307.16]
+f_pt_604MHz_fN = [0.02, -19.92]
+f_pt_981MHz_fN = [0.10, 16.63]
+tau_thermal_us = [2.676, 0.0794, 0.0354]
+im_over_re_modes_1_3_50 = [3870.0, 51.2, 0.382]  # = Omega tau_k; the Fig. 2c caption (a later model): 4e3, 50, 0.47
+single_mode_overestimate = 2.039                  # Im f_pt of thermal mode 1 alone over the converged sum
+static_ur_pm_per_K = 25.35                        # Fig. 1d at r = 5 um, mid-thickness: full = PTh force
+static_ur_volume_only_pm_per_K = -5.64
+
+# Measured 23 November 2026 (benchmarks/primo2021.py, smoke, m = 60 wedge: 192.28 THz, Q 1.8e8; 141k optical
+# unknowns, 78 s): Im f_pt 34.20 fN (2.9%), Re -0.37 (Primo -0.39); volume 163.8 - 264.8i (3.3%), surface
+# -164.2 + 299.0i (2.6%); breathing mode 230.234 MHz, m_eff 1.091e-13 kg (Primo 1.0917e-13). With m = 63 (199.5 THz)
+# the total was 1% and the parts 7% different: where the heat is deposited barely matters (Primo SI §S4). τ_1 2.99
+# µs (12% long) and R_th 6.6e4 K/W (15% high): the cylindrical pedestal conducts less than Primo's undercut arc,
+# which Im f_pt does not feel (Ωτ ≫ 1).
+[primo2021_disk.smoke]
+f_pt_im_rel_tol = 0.06
+tau_rel_tol = 0.15            # the pedestal's shape (module docstring)
+split_rel_tol = 0.08
+
+[primo2021_disk.full]
+f_pt_im_rel_tol = 0.05        # provisional
+tau_rel_tol = 0.15            # the pedestal's shape, as at smoke: a workstation, 24 November 2.990 µs (smoke 2.989)
+split_rel_tol = 0.1
+
+[jansen2026_zipper]
+reference = "published simulation: Jansen, Kersul & Verhagen, ACS Photonics (2026), doi 10.1021/acsphotonics.5c03092, + SI"
+location = "main text (discussion of Fig. 2): Omega tau_eff = 10.1 at A = +1; Fig. 2f; SI Fig. S5. Recomputed from the group's table behind both, 0 - YF4_even_assy_var_figure.csv (a separate script, not included), see BENCHMARK_DATA.md"
+kind = "simulated; the group's per-thermal-mode values (jansen2026_yf4_thermal_modes.csv) are the cross-check"
+what = "the whole chain on the zipper: Si at 30 K, T = 0 at the clamps, f_pt summed over thermal modes or solved directly, tau_eff, delta Gamma per photon against A"
+geometry = "the YF4 zipper with its tethers moved to A = -1 ... +1; even optical mode"
+materials = "Si at 30 K from the measurements behind the paper's simulation (BENCHMARK_DATA.md, Silicon thermal constants): k 23.01 W/(m K) (bulk with Casimir length 1.12 sqrt(335 x 220 nm)), c_p 17.13 J/(kg K) (Desai), alpha -5.29e-8 1/K (Lyon; the simulation -5.33e-8), rho 2330; C11/C12 166/64 GPa, eps 11.7"
+omega_tau_eff_A_plus_1 = 10.10      # paper 10.1; magnitude (the file's sign is negative)
+omega_tau_eff_A_minus_1 = 9.58      # [derived]
+tau_thermal_A_minus_1_ns = [490.5, 42.7]   # paper 491, 42.7 (SI Fig. S5); tau_44 = 66.1 ps
+im_G_pt_over_G_x_A_plus_1 = 0.063   # [derived]; the paper's "~0.1"
+# The Fig. 2f recipe: kappa_abs/2pi = 132.5 MHz, kappa_e/2pi = 0.45 GHz, kappa_i/2pi = 3.21 GHz, delta Gamma_pt at
+# Delta = kappa/2, delta Gamma_rp at kappa/(2 sqrt 3), both per photon at Delta = 0.
+kappa_abs_over_2pi_MHz = 132.5
+kappa_e_over_2pi_GHz = 0.45
+kappa_i_over_2pi_GHz = 3.21
+delta_gamma_pt_per_photon_Hz = { "-1" = -0.639, "0" = -0.014, "1" = 0.599 }
+delta_gamma_rp_per_photon_Hz = { "-1" = -0.056, "1" = -0.056 }
+g0_sim_kHz_SI_table_S3 = { "-1" = -69.5, "-0.5" = -190.1, "0" = -143.7, "0.5" = -132.9, "1" = -134.1 }   # even modes, fabricated devices
+
+# Measured 23 November 2026 (run_thermal, smoke, 49.5k thermal unknowns, 12 s): τ_1 490.9 ns, τ_2 42.74 ns,
+# τ_44 66.18 ps, against the earlier model's 490.5, 42.7, 66.1: within 0.12%.
+# The whole chain, measured 23 November 2026 (validation/photothermal/run_jansen2026_zipper.py, smoke, 10 optical holes, 6.1 GB, 2.5 min
+# per position on 4 threads): |Ωτ_eff| 9.563 and 10.076 at A = -1, +1 (0.2%); δΓ_pt -0.661, -0.016, +0.626 Hz per
+# photon at A = -1, 0, +1 (3.4% and 4.5% at ±1); δΓ_rp -0.059, -0.061 Hz (5.7%, 8.1%: g0 is 2-4% above the earlier
+# model's at smoke and enters squared). The force per thermal mode agrees with that model's R_th,k Λ_k χ_k / τ_k to 0.3%
+# (A = ±1) for the first 12 modes, and the 50-mode sums to 0.2%; at A = 0, where the force nearly cancels, to 10-20%.
+# Again on 24 November 2026 with the thermal constants from the measurements (alpha -5.29e-8 from Lyon 1977, the
+# models' -5.33e-8): tau within 0.09%; |Omega tau_eff| 9.560, 10.073; delta Gamma_pt -0.656, -0.016, +0.621 Hz (2.7%,
+# 3.7%); delta Gamma_rp unchanged; per thermal mode 0.99 of the earlier model at A = +-1 (the 0.75% of alpha). Full
+# level: 1.85M optical unknowns, a 29 GB factorization (check-only): a workstation.
+[jansen2026_zipper.smoke]
+omega_tau_eff_rel_tol = 0.02
+g0_rel_tol = 0.05   # |g0| at A = +1 against SI Table S3
+tau_rel_tol = 0.01
+delta_gamma_rel_tol = 0.1
+
+[jansen2026_zipper.full]
+omega_tau_eff_rel_tol = 0.05
+g0_rel_tol = 0.03   # 136.7 kHz recorded at full: +1.9%
+tau_rel_tol = 0.01
+delta_gamma_rel_tol = 0.1
+
+[ortiz2024_cavity]
+reference = "published simulation: Ortiz et al., Phys. Rev. A 109, 023504 (2024), arXiv 2401.04557; data Zenodo 10477620"
+location = "p. 023504-5 and Fig. 7 (slopes; checked by fitting the Zenodo points, validation/photothermal/extract_ortiz2024.py); Table I (g0)"
+kind = "simulated"
+what = "the static route: heat source from the optical mode, stationary thermal solve with conduction in air and a convective boundary, thermal release, thermo-optic shift; g0 of a GHz and a MHz mode"
+geometry = "complete from Heat_Transfer.m: corrugated Si beam w 570, t 220 nm, 7 graded and 9 mirror cells per side (BENCHMARK_DATA.md), clamped at both ends, in air"
+materials = "Si with the solid's cubic D matrix (C11, C12, C44) = (166, 64, 80) GPa, [100] along the beam (the material's E = 131 GPa, nu = 0.27 is not used), rho 2330; k 150 W/(m K), c_p 713 J/(kg K), alpha 2.62e-6 1/K; n from the table n_iso(T): 3.481 at 298 K, dn/dT 1.615e-4 1/K over Fig. 7b (the polynomial 1.862e-4 only enters g_TO); (p11, p12, p44) = (-0.094, 0.017, -0.051); air conducting, h = 5 W/(m2 K) on the outer faces"
+deformation_pm_per_K = 3.861           # 1/(2.59e11 K/m); fit 3.856
+optical_shift_rad_per_s_K = -4.40e10   # fit -4.414e10; "Hz/K" in the paper
+optical_frequency_THz = 182.8          # the data, not the stated 1570 nm
+g0_4GHz_kHz = -420.0
+g0_4GHz_pe_kHz = -397.0
+g0_4GHz_mb_kHz = -23.8
+g0_15MHz_kHz = 413.0
+x_zpf_4GHz_m = 2.69e-15   # Table I; from a mass that counts the half model twice (Veff = 4 int, ortiz2024.py)
+
+# Measured 24 November 2026 on a workstation (isotropic E = 131 GPa and dn/dT 1.862e-4, before the two were
+# corrected): f_o 183.56 THz, deformation 3.774 pm/K (2.2%), shift -5.486e10 rad/(s K) (+25%: the dn/dT, 1.862 /
+# 1.615 = 1.153), g0 -480.0 kHz of a 3.843 GHz mode (MB -20.2, PE -459.8; the stiffness: Table I's mode is at 4.01
+# GHz); smoke g0 -580.8 kHz, so g0 was not converged in the mesh either.
+# Rerun 24 November 2026 on the workstation (cubic stiffness, n_iso dn/dT): deformation 3.777 pm/K (2.2%),
+# shift -4.760e10 rad/(s K) (8.2%), both pass. g0 of the 3.975 GHz mode -592.4 kHz at full, +592.4 at smoke
+# (converged; the sign of a mode is arbitrary), MB 29.6, PE 562.8. x_zpf 3.58 fm (smoke, desktop) against Table
+# I's 2.69: per fm 165.5 against 156.1 kHz/fm (6%). Hence the comparison per x_zpf.
+[ortiz2024_cavity.smoke]
+slope_rel_tol = 0.15   # provisional: ratios to a peak T and a peak deformation
+g0_rel_tol = 0.15      # provisional
+
+[ortiz2024_cavity.full]
+slope_rel_tol = 0.1
+g0_rel_tol = 0.1
+
+[burek2016_cavity]
+reference = "published simulation: Burek et al., Optica 3, 1404 (2016), doi 10.1364/OPTICA.3.001404; heating: Ortiz et al., Phys. Rev. A 109, 023504 (2024)"
+location = "Burek: Fig. 1 and p. 1405 (modes, g0, x_zpf), Supplement Fig. S3 (taper); Ortiz: Fig. 4a (cell counts), Fig. 7 and p. 023504-5 (slopes)"
+kind = "simulated"
+what = "the optical mode, the flapping and the swelling mode of the angle-etched diamond cavity: frequencies, g0 and x_zpf; the static heating beside Ortiz's (notes)"
+geometry = "triangular beam 929 nm wide, etched at 35 deg; defect cell (a, hx, hy) = (464, 327, 289) nm, mirror (580, 250, 590) nm; 7 taper cells (quadratic) and 6 mirror cells per side, centred on a hole; beam length and ends not given (clamped half a period after the last hole; the heating 3.41 mirror periods after it, as Ortiz's silicon beam)"
+materials = "diamond, Burek's (C11, C12, C44) = (1076, 125, 578) GPa and (p11, p12, p44) = (-0.25, 0.043, -0.172), [110] along the beam; n not given (Ruf 2000's 2.3875 here); Ortiz's thermal constants not given"
+optical_THz = 196.0              # Burek: 1529 nm
+flapping_GHz = 6.18
+flapping_g0_kHz = 136.0
+flapping_mb_kHz = 62.0
+flapping_pe_kHz = 74.0
+flapping_x_zpf_fm = 3.1
+swelling_GHz = 9.01
+swelling_g0_kHz = 234.0
+swelling_mb_kHz = 50.0
+swelling_pe_kHz = 184.0
+swelling_x_zpf_fm = 2.2
+ortiz_deformation_pm_per_K = 11.03       # 1/(9.07e10 K/m); fit of the Zenodo points 11.01 (tangent at 293.15 K 10.83)
+ortiz_shift_rad_per_s_K = -3.95e9        # "Hz/K" in the paper; a straight fit over 293-328 K (Zenodo -3.926e9); not read
+ortiz_shift_per_K_tangent = -2.599e-6    # (1/f) df/dT at 293.15 K: quadratic fit of the 12 Zenodo points (I, J), -0.5317 GHz/K at 204.55 THz
+
+# Measured 15 December 2026 on the office desktop (smoke, 4 threads, about a minute): 195.115 THz (1536.5 nm, Q
+# 2.2e4); flapping 6.084 GHz, |g0| 131.5 kHz (MB 50.2, PE 81.3), x_zpf 3.048 fm; swelling 8.903 GHz, |g0| 254.2
+# kHz (MB 45.1, PE 209.1), x_zpf 2.122 fm; peak 1.709e4 K/W, deformation 15.40 pm/K, shift -3.197e9 rad/(s K).
+# 16 December 2026, 0.75 um of air (was 0.5): 195.124 THz (Q 2.0e4); flapping 6.087 GHz, 131.2 kHz, x_zpf 3.007 fm;
+# swelling 8.905 GHz, 254.5 kHz, 2.091 fm; deformation 15.38 pm/K, shift -3.197e9 rad/(s K). All pass.
+# Full, 15 December 2026 on a workstation: 195.019 THz (Q 1.04e5); flapping 6.072 GHz, |g0| 131.4 kHz,
+# x_zpf 3.059 fm; swelling 8.881 GHz, |g0| 253.1 kHz, x_zpf 2.085 fm (-5.2%); deformation 15.46 pm/K.
+[burek2016_cavity.smoke]
+optical_rel_tol = 0.02
+frequency_rel_tol = 0.03
+g0_rel_tol = 0.1        # g0 and x_zpf: the swelling mode's g0 +8.6% at smoke, +8.2% at full
+
+[burek2016_cavity.full]
+optical_rel_tol = 0.02
+frequency_rel_tol = 0.03
+g0_rel_tol = 0.1
+
+[hauer2019_claw]
+reference = "published simulation: Hauer, Clark, Kim, Doolin & Davis, Phys. Rev. A 99, 053803 (2019), doi 10.1103/PhysRevA.99.053803"
+location = "Appendix E and Fig. 16 (heating of the claw from 4.2 K by 6 uW on the inner face of its arc); geometry Table I and Fig. 7"
+kind = "simulated (their finite-element model); the Kirchhoff transform is an internal check"
+what = "steady heating with k and C_p growing as T^3 (Debye, Casimir with Lambda = 218 nm), Newton along the curve; the step response time from the thermal modes of the problem made linear by U = int k dT"
+geometry = "the claw of Table I: arc R_c 5.26 um, w3 151 nm, theta 92.7 deg; stem w2 177 nm, l2 1.53 um; pad R_d 595 nm; beam w1 177 nm, l1 143 nm to the anchor; 250 nm thick. The anchor (T = 4.2 K) is the end face of l1: the paper does not show it"
+materials = "Si as a boundary-limited phonon gas: C_p = 2 pi^2 kB^4 T^3 / (5 hbar^3 c_s^3), k = C_p c_s Lambda / 3, c_s = 5718 m/s, Lambda = 218 nm (Eqs. E2, E3)"
+final_temperature_low_K = 43.0    # "T_f = 43 K to T_f = 49 K" at seven equally spaced points along the arc
+final_temperature_high_K = 49.0   # 48 in the arXiv version
+tau_ns = 9.5                      # 9.5 +- 0.2 ns, the time to T0 + (T_f - T0)(1 - 1/e)
+
+# Measured 24 November 2026 (smoke, 8k thermal unknowns): T_f 45.2 to 50.7 K along the arc (paper 43 to 49), tau
+# 11.7 ns (9.5; converged in the number of thermal modes: 12.08 ns at the middle with 30, 100 or 300), Newton and
+# Kirchhoff agree to 1.2e-5. Both differences point the same way: as if the paper's path to the bath were ~10%
+# shorter (tau ~ l^2 gives -19%, T^4 - T0^4 ~ l gives -2.5%). Their Eq. E6 makes the device act as 0.88 of its length,
+# ours as 0.98. The anchor is where they can differ: the paper does not show it. Hence the tolerances.
+[hauer2019_claw.smoke]
+temperature_rel_tol = 0.1
+stepped_kirchhoff_tol = 2e-4  # run_transient: thermal.transient along the curves against the transform
+tau_rel_tol = 0.25
+kirchhoff_rel_tol = 1e-3
+
+[hauer2019_claw.full]
+temperature_rel_tol = 0.1
+stepped_kirchhoff_tol = 2e-4  # run_transient: thermal.transient along the curves against the transform
+tau_rel_tol = 0.25
+kirchhoff_rel_tol = 1e-3
+
+[baffou2011]
+reference = "published model: Baffou & Rigneault, PRB 84, 035415 (2011), HAL hal-00729077; and Hu & Hartland, J. Phys. Chem. B 106, 7029 (2002)"
+location = "Table I (constants), Eqs. 17, 19, 27, 43, 48; Fig. 2 (T0 31 C, T_cw 9.2 C), Fig. 6 (centre's peaks), Fig. 7e (Gamma, printed table); Hu & Hartland Table 1 (calculated)"
+kind = "exact (Mie; the monopole; the Laplace solution of a sphere in a medium) pass/fail; the paper's numbers as context"
+what = "driven.plane_wave -> driven.heat_source -> thermal.respond and thermal.reduce on one mesh (the PML region given the water's heat); thermal interfaces at ps times"
+geometry = "a gold sphere R = 50 nm in water at 520 nm (the chain); R = 5 nm for Gamma"
+materials = "Gold and Water, thermal='baffou2011' (Table I); Johnson & Christy's gold, Daimon & Masumura's water"
+quantities = [
+    "sigma_abs and sigma_ext against Mie",
+    "steady: the mean of T over the water shell against P/(4 pi k_w r), the source the optical absorption",
+    "the particle's mean after p(t) = E0 exp(-t/tau_e)/(V tau_e), tau_e 1.7 ps, heated evenly, against the exact Laplace solution",
+    "Gamma = T_max/T_cw(R+) at r = 1.001 R, R = 5 nm, G = inf, 500, 100 MW/(m^2 K), against the exact one",
+    "Fig. 6: the exact centre's peak / T0 and its time against the paper (context)",
+]
+
+# Office desktop, 11 December 2026; full from a workstation, 12 December (VALIDATION.md, "A gold sphere in water: the chain").
+[baffou2011.smoke]
+optics_rel_tol = 1e-3  # 4e-5
+steady_rel_tol = 1e-4  # 6e-6
+pulse_rel_tol = 1e-3  # 1.2e-4
+gamma_rel_tol = 2e-3  # 1.3e-3 (the same on a workstation)
+paper_tol = 0.05  # Fig. 6 read off a figure and from their finite differences: 0.7-2.8%
+
+[baffou2011.full]
+optics_rel_tol = 3e-4  # a workstation, 14 December, order 4 and the mesh curved at it: 6.3e-5 (6.1e-5 on 12 December, curved at order 2)
+steady_rel_tol = 1e-7  # 3.5e-10 (2.1e-7 on 12 December)
+pulse_rel_tol = 3e-6  # 2.8e-7 (3.5e-6 on 12 December: the sphere's volume)
+gamma_rel_tol = 3e-5  # 5.3e-6 (G = ∞), on both days
+paper_tol = 0.05
+
+[ekici2008]
+reference = "published model: Ekici, Harrison, Durr, Eversole, Lee & Ben-Yakar, J. Phys. D 41, 185501 (2008)"
+location = "Fig. 10 (the rod against the sphere of its volume, read off: within 5% heating, 15% cooling); constants in the text and Table 1"
+kind = "exact (the equal sphere) and two routes (the reduced model against the inverse Laplace transform), pass/fail; the rod against the sphere as context"
+what = "thermal.reduce through an interface G on a rod (a cylinder) and on a sphere; the shape's effect"
+geometry = "a gold rod 48 nm long, 14 nm across, in water; the sphere of its volume, R = 12.08 nm"
+materials = "Gold and Water, thermal='ekici2008' (gold k 320; water 0.61, 1000, 4184); G = 105 MW/(m^2 K)"
+quantities = [
+    "the equal sphere's mean after the pulse against the exact Laplace solution",
+    "the rod's mean by the reduced model against the inverse Laplace transform",
+    "largest |rod/sphere - 1| while heating and cooling, against Fig. 10 (context, notes)",
+]
+
+[ekici2008.smoke]
+sphere_rel_tol = 3e-3  # office desktop 11 December: 1.3e-4
+routes_rel_tol = 1e-4  # office desktop 11 December: 1.7e-6
+
+[ekici2008.full]
+sphere_rel_tol = 3e-5  # a workstation, 12 December, order 4: 4.8e-6; 14 December 1.9e-7
+routes_rel_tol = 3e-5  # 8.5e-6, the reduced model incomplete (fixed 12 December); 14 December 2.0e-8
+
+[panais2023]
+reference = "published model: Panais, Rouxel, Lascoux, Marguet, Maioli, Banfi, Vallee, Del Fatti & Crut, J. Phys. Chem. Lett. 14, 5343 (2023), doi 10.1021/acs.jpclett.3c00653"
+location = "pp. 5347-5348 (the model), Fig. 3c, d, e, f (p. 5347; read off at 400 dpi)"
+kind = "exact (the disk on a sink: the 1D transfer) and two routes, pass/fail; their FEM read off Fig. 3 as published simulation"
+what = "the reduced model's transfer h(f) = Phi (Lambda + 2 pi i f)^-1 beta and its periodic steady state under an 80 MHz train, through G, on a membrane"
+geometry = "a gold disk D = 100 nm, h = 10 nm on a silica membrane 40 nm thick, 2 um across, its rim at the bath; G, D_m, h_m, k_m halved in turn"
+materials = "Gold and FusedSilica, thermal='panais2023' (c 2.49 and 1.59 MJ/(m^3 K), k 317 and 1.4); G = 100 MW/(m^2 K)"
+quantities = [
+    "the disk on a sink: its mean per watt against q/(cs) [1 - G sinh(mh)/(mh (k m sinh(mh) + G cosh(mh)))], m = sqrt(cs/k)",
+    "h(f) by the reduced model against the conjugate of thermal.respond, modulus and phase; two flashes of the train against thermal.invert; the periodic sum against 400 pulses of the same reduced model",
+    "Fig. 3c: |h| over |h(1 kHz)| and arg h of the reference; Fig. 3d: the change of |h| at 1 kHz and 80 MHz for each halving",
+    "Fig. 3f: (T - T(0-)) / (T(0+) - T(0-)) under the train for the reference, G/2, k_m/2, h_m/2",
+]
+
+[panais2023.smoke]
+sink_rel_tol = 1e-4  # office desktop 12 December: 2.8e-7 (|h|), 1.5e-7 (arg h at 1 kHz; 1.5e-5 before the exact formula was made stable)
+routes_rel_tol = 1e-5  # against respond 4e-10 (modulus and phase); the periodic sum 3.2e-7 (the rounding of the 1 fs flash at 5 µs)
+laplace_rel_tol = 1e-4  # two flashes against thermal.invert (13 December, office desktop): 1.2e-5, the Laplace route's, as panais2024's
+modulus_tol = 0.06  # 4.8e-2: one pixel 2%, the black line under four dashed ones
+phase_tol = 0.05  # 3.8e-2
+change_tol = 0.03  # 1.1e-2
+primed_tol = 0.05  # 2.9e-2
+
+[panais2023.full]
+sink_rel_tol = 1e-5  # a workstation, 12 December: |h| 2.6e-11; arg h at 1 kHz 1.5e-5 was the exact formula's cancellation, fixed: ours to 1e-9
+routes_rel_tol = 1e-5  # 3.3e-7 (the periodic sum)
+laplace_rel_tol = 3e-5  # two flashes against thermal.invert (a workstation, 14 December): 5.1e-6, 5.3e-6, the Laplace route's
+modulus_tol = 0.06  # 4.8e-2
+phase_tol = 0.05  # 3.9e-2
+change_tol = 0.03  # 1.2e-2
+primed_tol = 0.05  # 2.9e-2
+
+[panais2024]
+reference = "published model: Panais, Rouxel, Lascoux, Marguet, Maioli, Banfi, Vallee, Del Fatti & Crut, Nanoscale 16, 12071 (2024), doi 10.1039/d4nr01060d"
+location = "Eq. 1 (p. 12074), Methods 4.4, Fig. 3a, b, c (p. 12073; read off at 400 dpi)"
+kind = "exact (the bare membrane: Eq. 1 over the disk's footprint) and two routes, pass/fail; their FEM printed (Fig. 3c) and read off (Fig. 3a, b) as published simulation"
+what = "thermal.reduce on a 15 and 50 nm membrane: the 3D-to-2D crossover, one pulse and the 80 MHz train's periodic state"
+geometry = "a gold disk D = 100 nm, h = 10 nm on Si3N4 15 or 50 nm thick, 2 um across, its rim at the bath, faces insulated"
+materials = "Gold(thermal='panais2023') c 2.49 MJ/(m^3 K), k 317; SiliconNitride(thermal='panais2023') c 2.13, k 1 (fitted); G = 150 MW/(m^2 K)"
+quantities = [
+    "the bare membrane: the centre of a footprint heated by a flash against (1/(rho c)) (1 - e^(-a^2/4 kappa t))/(pi a^2) (1/h_m)(1 + 2 sum e^(-n^2 pi^2 kappa t/h_m^2))",
+    "the disk on 15 nm: its mean after one pulse, the reduced model against thermal.invert",
+    "Fig. 3c: Q_max (the disk's dT/dT0 after one pulse) at 0.1, 1, 10 ns; Fig. 3a: one pulse, 15 nm; Fig. 3b: dT' under the train, 15 and 50 nm",
+]
+
+[panais2024.smoke]
+exact_rel_tol = 1e-3  # office desktop 12 December: 4.2e-4 (15 nm at 0.1 ns, sqrt(kappa t) = 7 nm)
+routes_rel_tol = 1e-4  # 1.5e-5
+figure_tol = 0.03  # 1.9e-2 (Fig. 3a); plus the rounding of Fig. 3c's two decimals
+primed_tol = 0.06  # 4.9e-2: ours 4% below theirs throughout
+
+[panais2024.full]
+exact_rel_tol = 1e-4  # a workstation, 12 December: 6.3e-5 (50 nm)
+routes_rel_tol = 3e-5  # 1.3e-5 at 10 ns, the Laplace route's (1.5e-5 at smoke); 9.2e-7 on 14 December
+figure_tol = 0.03
+primed_tol = 0.06
+
+[park2012]
+reference = "published model: Park, Huang, Wang, Murphy & Cahill, J. Phys. Chem. C 116, 26335 (2012), doi 10.1021/jp308130d"
+location = "Section IV and Fig. 6 (their model), Eq. 3 (G_s on a contact of width w = 5.5 nm), Fig. 8a (air; read off at 400 dpi)"
+kind = "exact (the isothermal rod on a sink) and two routes, pass/fail; their fitted line in air as context (their model has no quartz)"
+what = "thermal.reduce through G on a flat strip of a rod lying on a half-space"
+geometry = "a gold cylinder 11 x 44 nm cut flat to a strip 5.5 nm wide, on a quartz half-sphere of 1 um at the bath; air left out"
+materials = "Gold c 2.48 MJ/(m^3 K) (theirs), k 317; Quartz() reference, k = sqrt(k_par k_perp) = 8.7, c 1.97; G_s = 140 MW/(m^2 K)"
+quantities = [
+    "the isothermal rod (k_Au x 1e3) on a sink through G_s: its mean against exp(-t/tau0), tau0 = c V/(G_s w L)",
+    "on quartz: the rod's mean, the reduced model against thermal.invert",
+    "context: tau fitted over 30-1500 ps against Fig. 8a's line (0.391 ns), and the G_s that gives it",
+]
+
+[park2012.smoke]
+sink_rel_tol = 3e-4  # office desktop 13 December: 1.4e-4 at 1.5 ns (5 tau: the curved mesh's V/A, 3e-5)
+routes_rel_tol = 3e-4  # 8e-5 at 1.5 ns, where the mean has fallen 100 times
+
+[park2012.full]
+sink_rel_tol = 1e-5  # a workstation, 14 December: 5.6e-6 at 1.5 ns, the mesh's V/A (1.1e-5 on 12 December: 5e-6 of it the normalisation at 2 flash widths against an exact curve from half of one)
+routes_rel_tol = 1e-4  # 2.6e-5 at 1.5 ns: the Laplace route's, where the mean has fallen 100 times (as panais2024's)
+
+[rouxel2020]
+reference = "published model: Rouxel, Diego, Medeghini, Maioli, Rossella, Vallee, Banfi, Crut & Del Fatti, J. Phys. Chem. C 124, 15625 (2020), doi 10.1021/acs.jpcc.0c04709"
+location = "p. 15627 (the model), Fig. 4c, d (p. 15630; read off at 400 dpi), p. 15631 (tau_1 measured, G fitted)"
+kind = "exact (the disk on a sink: a 1D series) and two routes, pass/fail; their FEM read off Fig. 4c, d as published simulation"
+what = "thermal.reduce through an interface G on a disk on a substrate; a flash as a uniform start"
+geometry = "gold disks D = 80-160 nm, h = 18 and 40 nm, on a sapphire half-sphere of 1 um, T = 0 on it"
+materials = "Gold and Sapphire, thermal='rouxel2020' (c 2.5 and 3.1 MJ/(m^3 K), k 317 and 25); G 50-100 MW/(m^2 K)"
+quantities = [
+    "the disk on a sink (h = G on its bottom face): its mean against sum 2 Bi^2 / (b^2 (b^2 + Bi^2 + Bi)) exp(-b^2 kappa t / h^2), b tan b = Bi",
+    "the mean on sapphire by the reduced model against the inverse Laplace transform",
+    "Fig. 4c: the normalized mean of four disks at G = 70 at three times each",
+    "Fig. 4d: tau_1 of exp(-t/tau) fitted to the normalized mean over 0-2.5 ns, at D = 100, 140 nm and G = 50, 60, 80, 100",
+]
+
+[rouxel2020.smoke]
+sink_rel_tol = 3e-4  # office desktop 12 December: 6.4e-5 (h = 40 nm at 3 ns)
+routes_rel_tol = 1e-4  # 1.5e-5
+figure_tol = 0.03  # office desktop 12 December: Fig. 4c 2.5e-2, Fig. 4d 1.1e-2 (read off to 1-2%)
+
+[rouxel2020.full]
+sink_rel_tol = 1e-5  # a workstation, 12 December: 3.6e-8
+routes_rel_tol = 3e-5  # 1.2e-5 at 2.5 ns, as at smoke: the Laplace route's (failed the provisional 1e-5)
+figure_tol = 0.03  # Fig. 4c 2.5e-2, Fig. 4d 1.1e-2
+
+[setoura2013]
+reference = "published model: Setoura, Okada, Werner & Hashimoto, ACS Nano 7, 7874 (2013), doi 10.1021/nn402863s, with its Supporting Information"
+location = "Eqs. 1, 2 and Table 1 (p. 7879); SI Table S1 (k), Table S4 (C_abs), S8 (their model), Fig. S13-1"
+kind = "exact (the half-embedded sphere: Eq. 1 with Eq. 2's mean k), pass/fail; their Table 1 and Fig. S13 as context (their finite-element model is a planar 2-D cut)"
+what = "thermal.respond steady with a sphere at a medium/substrate interface; h = k/r on each side of the outer face"
+geometry = "a gold sphere d = 100 nm centred on the interface, or sunk 0.3 nm (Scheme 2b); outer half-spheres of 1 um"
+materials = "k: air 0.024, glycerol 0.28, water 0.6, glass 1.0, CaF2 9.72, sapphire 42.0, Au 314 W/(m K)"
+quantities = [
+    "half-embedded, gold of 1e4 k_Au: the sphere's mean per watt against 1/(2 pi (k_med + k_sub) a); with k_Au = 314, + a^2/(15 k_Au V), in the notes",
+    "sunk 0.3 nm: k_eff = 1/(4 pi a R) for the nine pairs (notes, with Table 1)",
+]
+
+[setoura2013.smoke]
+exact_rel_tol = 2e-4  # office desktop 12 December: 6.4e-5
+
+[setoura2013.full]
+exact_rel_tol = 2e-5  # a workstation, 12 December: 6.1e-6
+
+[zograf2017]
+reference = "published model: Zograf, Petrov, Zuev, Dmitriev, Milichko, Makarov & Belov, Nano Lett. 17, 2945 (2017)"
+location = "Methods (the model); Fig. 6b, their model's curves read at 600 dpi (150 K at the MD, 543 K at the MQ, gold 135 K at 2 mW/um^2); the text's 100 and 600 K are the measured circles"
+kind = "exact (Mie and the monopole) for the chain over an air substrate; the paper's numbers as context with a wide tolerance"
+what = "driven.plane_wave on a substrate -> driven.heat_source -> thermal.respond, one mesh; h = k/r varying over the outer face"
+geometry = "a silicon sphere 150-240 nm across, 20 nm cut off its bottom, on glass in air; a gold sphere"
+materials = "their epsilon at 632.8 nm (Si 15.072 + 0.152i, Au -11.573 + 1.259i, glass 2.123); k of air 0.022, glass 0.8; Si, Au bulk"
+quantities = [
+    "sigma_abs, sigma_ext over an air substrate against Mie",
+    "the steady rise of the optical source over the air around it against the monopole",
+    "the largest rise on glass near the MD and the MQ, and of gold, against Fig. 6b (context)",
+]
+
+[zograf2017.smoke]
+optics_rel_tol = 5e-3  # office desktop 11 December: 1.6e-3 on the quadrupole (the Mie check's silicon at smoke: 4e-3)
+steady_rel_tol = 1e-4  # office desktop 11 December: 7e-7
+paper_tol = 0.3  # the rises, against their curve (150, 543 K; 14 December, smoke: -15%, -9%); context, wide
+paper_d_tol = 0.03  # where the peaks are: "D ≈ 160 nm", "≈ 230 nm", to 5 nm; each searched 10 nm to either side, so it can fail
+
+[zograf2017.full]
+optics_rel_tol = 5e-4  # a workstation, 12 and 14 December: 1.6e-4 (σ_abs at 230 nm); 1.8e-4 at 229.6 nm (14 December)
+steady_rel_tol = 1e-7  # 2.1e-9; 3.0e-9
+paper_tol = 0.3
+paper_d_tol = 0.03
+
+[kanellopulos2025]
+reference = "published model: Kanellopulos et al., Microsyst. Nanoeng. 11, 28 (2025), arXiv:2406.03295"
+location = "Eq. 3 with Eqs. 14, 15, 18 and Table 1 (string, local heating); inputs Fig. 2 caption; FEM tau only plotted (Fig. 2d)"
+kind = "analytic: the exact slowest mode (pass/fail); their lumped Eq. 3 (context)"
+what = "radiating faces (thermal.forms radiating) and films meshed in prisms (mesh.film); thermal.modes and thermal.reduce"
+geometry = "SiN strings 50 nm thick, 5 um wide, 10-100 um long, clamped at both ends at T0; Gaussian beam w0 = 1 um at the centre"
+materials = "rho 3000 kg/m^3, c_p 700 J/(kg K), k 3 W/(m K), emissivity 0.05 (Fig. 2); T0 = 300 K assumed (not in the paper)"
+quantities = [
+    "exact: 1/tau_1 = kappa (pi^2/L^2 + beta^2) + 2 h_rad/(rho c_p w), beta tan(beta h/2) = h_rad/k, h_rad = 4 eps sigma T0^3",
+    "Eq. 3: tau = C/G, C = rho c_p w h L, G = 8 w h k/L + 8 w L eps sigma T0^3, against the 1 - 1/e time of the mean temperature",
+]
+
+[kanellopulos2025.smoke]
+tau_rel_tol = 1e-6  # office desktop, 11 December 2026, at order 3: 5e-10 (at order 2, before 17:00: 4e-6 to 1.2e-5)
+lumped_rel_tol = 0.25  # a lumped model: its 8 is pi^2 in the slowest mode (19%)
+
+[kanellopulos2025.full]
+tau_rel_tol = 1e-8  # a workstation, 12 December, order 4: 2.0e-10 (at order 2, 11 December: 1.3e-5 for the 20 µm string)
+lumped_rel_tol = 0.25
+
+[carmon2004_triangle]
+reference = "published model and measurement: Carmon, Yang & Vahala, Opt. Express 12, 4742 (2004), doi 10.1364/OPEX.12.004742"
+location = "Eqs. 2-5; Fig. 1 caption (I_h/K = 7.16 C, I_h/C_p = 18000 C/s, lambda_0 1545 nm, Q 2e7 and 5e5); Fig. 3 and Sec. 3 (equilibria at +0.56 A)"
+kind = "analytic (their lumped model) and read off figures"
+what = "thermal.thermo_optic.steady_states (equilibria, stability, bistable window) and scan (the thermal triangle of a laser scan)"
+geometry = "none: a lumped model (silica microtoroid)"
+materials = "a = eps + dn/dT / n = 6e-6 1/K (fused silica)"
+triplet_K = [0.1, 5.7, 6.3]   # Sec. 3: cold, middle, warm at +0.56 A; fits Q = 1.2e5, not the caption's 5e5
+window_start_A = 0.23   # Fig. 3a: where the cold (red) branch begins, read off (539 px per A)
+window_end_A = 0.625    # Fig. 3a: the tip, read off; the largest drift lambda_0 a I_h / K is 0.664
+scan_jump_A = 0.64      # Fig. 1a, bottom: the up-scan jumps back, read off
+
+# Measured 24 November 2026 (0.9 s): Eq. 5 roots to 1e-4 at Q 5e5; the triplet at Q 1.2e5 0.10, 5.69, 6.30 K; window
+# at Q 1.2e5 0.2525 to 0.665 A (the caption's Q 5e5: 0.1005 to 0.6635); the scan jumps at 0.6465 A.
+# Measured 15 December 2026 (3.5 s): the scan follows Eq. 4 to 4.0e-5 of I_h/K (the two Lorentzians differ by 1e-5), its peak
+# 6.972 K against the narrow-line limit 6.963 (+0.14%), the approach rates -0.9680 and -6.9055 per tau against
+# -0.9680 and -6.9027 linearized (the warm state's in Eq. 5's wavelength form, 4e-4 off the module's frequency form).
+[carmon2004_triangle.smoke]
+root_rel_tol = 1e-3     # the frequency and the wavelength Lorentzians differ by O(dlambda/lambda) = 1e-5
+triplet_rel_tol = 0.02
+cold_rel_tol = 0.5      # "0.1": one digit
+window_rel_tol = 0.1    # reading the figure, and the drawn tip
+scan_rel_tol = 0.05
+equation4_abs_tol = 2e-4   # scan's frequency Lorentzian against Eq. 4's wavelength one
+critical_rel_tol = 5e-3    # the finite line runs past the limit by about one FWHM of drift
+relaxation_rel_tol = 2e-3
+
+[carmon2004_triangle.full]
+root_rel_tol = 1e-3
+triplet_rel_tol = 0.02
+cold_rel_tol = 0.5
+window_rel_tol = 0.1
+scan_rel_tol = 0.05
+equation4_abs_tol = 2e-4   # scan's frequency Lorentzian against Eq. 4's wavelength one
+critical_rel_tol = 5e-3    # the finite line runs past the limit by about one FWHM of drift
+relaxation_rel_tol = 2e-3
+
+[mie_absorption]
+reference = "analytic: Mie series (Bohren & Huffman 1983, Eqs. 4.53, 4.61, 4.62)"
+what = "driven.plane_wave in a homogeneous medium (the scattered-field form), driven.cross_sections from the volume integrals"
+quantities = [
+    "Q_abs = sigma_abs / (pi R^2) and Q_ext of a silicon sphere (R = 0.1 um, eps 15.072 + 0.152i) in vacuum through its MD, ED, MQ and EQ",
+    "the same of a gold sphere (R = 50 nm, eps -11.573 + 1.259i) in water (n = 1.33) across its dipole plasmon",
+]
+
+[mie_absorption.smoke]
+rel_tol = 1e-2
+
+[mie_absorption.full]
+rel_tol = 3e-4  # a workstation, 14 December, the mesh curved at order 4: 1.0e-4 (silicon at x = 0.78; 1.3e-4 on 12 December at order 2); the substrate 9.0e-5
+
+[arrangoiz_arriola2018]
+# Arrangoiz-Arriola et al., PRX 8, 031007 (2018): X-cut LiNbO3 phononic-crystal cavity. Gaps read off Fig. 1(a)
+# (±5 MHz), the second also in Fig. 7(a). Mirror block width and fillets read off Fig. 1(b); sidewalls left out.
+complete_gap_GHz = [6.394, 6.539]
+second_gap_GHz = [6.106, 6.150]
+# Tolerances a priori: ±20 nm of block width moves the gap edges by 1.3 %, unknown constants (not given) and
+# the sidewalls by about as much; g by the gates' unknown thickness and the stray capacitance.
+smoke = { gap_rel_tol = 3e-2, g_rel_tol = 0.5, f_rel_tol = 3e-2 }
+full = { gap_rel_tol = 3e-2, g_rel_tol = 0.3, f_rel_tol = 2e-2 }
+# The cavity of Fig. 7 (a_def = 1.6 µm): mode 2, localized with the gates' polarization, g/2π 2.2 MHz to the
+# 33 fF resonator (Fig. 7(b)); its frequency read off Fig. 7(a), ±3 MHz.
+g_mode2_MHz = 2.2
+f_mode2_GHz = 6.455
+# Mode 2's share of its energy in the defect, read off Fig. 7(a) ±0.03: the axis set by the circles of the 0.3
+# threshold (tallest unmarked peak 0.28, smallest marked 0.35). g² follows the share, so g is compared at it.
+share_mode2 = 0.37
+
+[stockill2022]
+# Stockill et al., Nat. Commun. 13, 6583 (2022), read in arXiv 2107.04433v2, SI C (p. 10, Fig. S1): the GaP piezo
+# block alone, simulated. C_res: 1 V on the centre electrode, the pads grounded. Their k²_eff = (f_p² - f_s²)/f_p², f_s
+# and f_p the extrema of |Y| of a driven sweep with loss: 1.59e-6 (k2_quoted). A lossy BVD fits their whole curve
+# (digitized at 600 dpi, axes calibrated on the ticks) to 0.002 dB rms with k² = 4.16e-7 to 4.33e-7 (f_s 3.02 or 2.9
+# GHz) and Q = 1.28e6 to 1.33e6; its tails alone (|f - f_s| > 5 kHz, where loss does not matter) give 4.3e-7; its
+# Δf and depth alone 4.27e-7 (stockill2022.lossy_bvd). k2_eff is that fit: the open/short k² of their model. The
+# breathing frequency: "around 2.8 GHz" (Fig. 1d), f_p = 2Δf/k2_quoted ≈ 3.0 GHz (Fig. S1): 2.9 GHz, the tolerance
+# covering both.
+C_res_fF = 0.17
+k2_eff = 4.2e-7
+k2_quoted = 1.59e-6        # their number: the spacing of the |Y| extrema, mostly the linewidth f/Q of their sweep
+f_GHz = 2.9
+their_df_kHz = 2.40        # f_p - f_s read off Fig. S1 (dotted lines), ±0.07 kHz
+admittance_peak_dB = -54.16  # Fig. S1, 10 log10 |Y / 1 S|, ±0.02 dB
+admittance_dip_dB = -56.55
+Q_their_Rm = 1e5           # the Q of their R_m = 2.1 MΩ (eq. S2)
+# Tolerances a priori: the gap read off as 51-65 nm (40-100 nm plausible) moves C_res by -20 to +18 %; their air box
+# and the MoRe film a few %. f: the 2.8-3.0 GHz spread, ±3.5 %, and the guessed GaP and MoRe constants. k²: C_0's
+# 20 % and the mode's overlap with the electrode (gap, coverage, pad boundary condition), about as much again.
+smoke = { C_rel_tol = 0.2, f_rel_tol = 0.05, k2_rel_tol = 0.3 }
+full = { C_rel_tol = 0.2, f_rel_tol = 0.05, k2_rel_tol = 0.3 }
+
+[chiappina2023]
+reference = "published simulation: Chiappina et al., Opt. Express 31, 22914 (2023), doi 10.1364/OE.493532"
+kind = "simulated, read off figures"
+what = "OMC unit cells (bloch, optics and mechanics), the Si + Nb shield cell (bloch, mechanics), the piezo box on its shield chains (coupled u and phi, capacitance, transduction, g)"
+geometry = "cells, shield and box dimensions from the captions of Figs. 2-4; finger width and place, shield fillets, the box-to-chain neck read off Figs. 2(b, c) (chiappina2023.py)"
+materials = "not stated: Si (166, 64, 80) GPa [100] along x (Chan 2012); LN Kovacs (their d15 = 69 pC/N, as Kovacs); Nb isotropic 105 GPa, 0.40, 8570 kg/m3"
+# Fig. 4(b, c), 600 dpi raster: band edges +-0.03 GHz, +-1 THz. Breathing class: u symmetric about y = 0 and z = 0;
+# optical: y-symmetric TE-like (PEC on y = 0, PMC on z = 0), at X.
+mirror_optical_gap_THz = [174.1, 214.5]
+mirror_breathing_gap_GHz = [3.25, 5.46]
+waveguide_optical_gap_THz = [179.0, 237.2]
+waveguide_breathing_gap_GHz = [3.40, 4.32]
+mirhosseini_modified_optical_gap_THz = [179.9, 237.9]   # Mirhosseini 2020 ED Fig. 3c, reported beside the waveguide cell
+# Fig. 2(d): complete gap of the shield cell, +-0.02 GHz ("in excess of 1 GHz around 5.1 GHz", p. 4)
+shield_complete_gap_GHz = [4.45, 5.55]
+# Fig. 3(a), vector plot: the mode of interest, +-0.001 GHz, +-0.02 MHz (text: 9.01 MHz), C_q = 70 fF
+box_mode_GHz = 5.114
+box_g_pe_MHz = 9.02
+# Fig. 3(a), every mode of the class (GHz, g_pe/2pi MHz), and the mode of interest's spacing to its neighbours (MHz):
+# reported, not compared
+box_modes_fig3a = [[4.820, 0.50], [4.850, 6.33], [5.114, 9.02], [5.238, 3.24], [5.259, 1.57], [5.312, 5.96], [5.378, 0.68]]
+box_isolation_MHz = [264, 123]
+# Fig. 6(c), p = 820 nm, the red mode: for run_transducer (simulation computer)
+transducer_mode_GHz = 5.151
+transducer_g_om_kHz = 827.0
+transducer_g_pe_MHz = 2.77   # reported, not compared: the share of the box's g_pe a hybrid gets follows the detuning
+# The same six modes (4.996-5.325 GHz): sqrt(sum g^2), which hybridization leaves alone (chiappina2023.root_sum_square)
+transducer_rss_g_pe_MHz = 8.53
+transducer_rss_g_om_kHz = 1003.0
+# The six modes (GHz, g_om kHz, g_pe MHz, LN share %), reported beside ours
+transducer_modes_fig6c = [[4.996, 118, 3.67, 2.55], [5.094, 316, 2.78, 1.85], [5.151, 827, 2.77, 2.64], [5.192, 343, 5.27, 10.6], [5.237, 268, 3.26, 3.57], [5.325, 136, 2.35, 6.04]]
+# Tolerances a priori. Cells: read-off 0.5-0.9 %, Si's constants and orientation (not stated) and n about 1-2 %,
+# the smoke mesh 0.5 %: 3 %. Shield: the root fillet read as 50 +- 15 nm moves the lower edge by +-0.3 GHz (7 %;
+# 30 to 50 nm moves it 4.15 to 4.58 GHz), the upper edge by about 1 %, Nb's film constants +-15 % in E: 8 % and 4 %.
+# Box: finger width and place +-15 nm, the neck, LN's constants and sidewalls, Si and Nb: 2-5 % on f, 10-20 % on g.
+# The identity (Eq. 1 from the fields against the circuit's g) is exact up to C_m/C_q.
+# Transducer: the OMC taper read off Fig. 4a (+-10 nm in the defect holes): +-60 MHz, g_om 20 %.
+smoke = { optical_rel_tol = 3e-2, mechanical_rel_tol = 3e-2, shield_low_rel_tol = 8e-2, shield_high_rel_tol = 4e-2, box_f_rel_tol = 4e-2, box_g_rel_tol = 0.2, identity_rel_tol = 1e-3, transducer_f_rel_tol = 2e-2, transducer_g_om_rel_tol = 0.3, transducer_g_pe_rel_tol = 0.3 }
+full = { optical_rel_tol = 3e-2, mechanical_rel_tol = 3e-2, shield_low_rel_tol = 8e-2, shield_high_rel_tol = 4e-2, box_f_rel_tol = 4e-2, box_g_rel_tol = 0.2, identity_rel_tol = 1e-3, transducer_f_rel_tol = 2e-2, transducer_g_om_rel_tol = 0.3, transducer_g_pe_rel_tol = 0.3 }
+
+[mirhosseini2020]
+reference = "published simulation: Mirhosseini et al., Nature 588, 599 (2020), doi 10.1038/s41586-020-3038-6"
+kind = "simulated, read off figures"
+what = "the OMC unit cells as ED Fig. 3 was computed (bloch, optics and mechanics; the printed hole sets reported); the OMC alone: optical and mechanical frequency, sqrt(sum g0^2) over the confined breathing modes"
+geometry = "cells: a = 436, b = 529, h = 220 nm; holes d1 x d2 (across x along): original 366 x 165 (Chan 2012's mirror cell; printed: 295 x 205 in ED Fig. 2d, 366 x 205 in the ED Fig. 3 caption), modified 189 x 320 (ED Fig. 2d; the caption's 295 x 320). OMC: ED Fig. 2d holes 1-14 mirrored, lattice taper guessed (Chiappina 2023's by default)"
+materials = "not stated: Si (166, 64, 80) GPa [100] along x (Chan 2012, their ref. 30), but the original cell in isotropic Si (E 170 GPa, nu 0.28, rho 2329), which reproduces ED Fig. 3b; n from Silicon() at 1550 nm, 295 K"
+# ED Fig. 3 (600 dpi raster): optical TE-like bands at X, +-1 THz; mechanical bands of the one plotted class
+# (taken as breathing: symmetric about y = 0 and z = 0), +-0.03 GHz.
+original_optical_X_THz = [176.2, 209.4]
+modified_optical_X_THz = [179.9, 237.9]
+original_band1_top_GHz = 3.38
+original_band2_bottom_GHz = 6.22
+modified_band1_top_GHz = 3.29
+modified_band2_bottom_GHz = 3.87
+modified_band2_top_GHz = 5.98
+# ED Fig. 2b: the OMC alone (printed values); g_om is compared as sqrt(sum g0^2) over the confined breathing modes in
+# 4.7-5.6 GHz (the guessed taper shares the coupling between two modes)
+omc_mechanical_GHz = 5.16
+omc_optical_THz = 194.0
+omc_g_om_MHz = 1.09
+# Tolerances a priori. Cells: as chiappina2023's, 3 %. OMC: the lattice taper is guessed (Chiappina's) and the hole
+# profile read to 0.5 nm: the cavity mode moves by about 100 MHz (2 %) for a few nm of taper, Si's constants 1-2 %:
+# 3 % on f; g_om 30 %.
+smoke = { optical_rel_tol = 3e-2, mechanical_rel_tol = 3e-2, omc_frequency_rel_tol = 3e-2, omc_g_rel_tol = 0.3 }
+full = { optical_rel_tol = 3e-2, mechanical_rel_tol = 3e-2, omc_frequency_rel_tol = 3e-2, omc_g_rel_tol = 0.3 }
+
+[weaver2024]
+# Weaver et al., Nat. Nanotechnol. 19, 166 (2024) and SI: X-cut LiNbO3 block on a Si OMC beam. Simulated (the
+# whole beam) g_om,0/2π = 530 kHz (p. 167; measured 561 ± 51 kHz); the hybrid mode measured at 5.043 GHz and the
+# optical mode at 193.087 THz (SI Table S2). No number for the block alone: its mode is held to the hybrid mode's
+# frequency within the 6 % width tolerance the authors give (SI p. 2).
+g_om_kHz = 530
+f_hybrid_GHz = 5.043
+f_optical_THz = 193.087
+# Tolerances a priori: the block frequency 6 % (their 30 nm of 580 nm); g_om 30 %: the cell counts and the transition
+# read off Fig. 1h (±1 cell), the sign of the 30°, the Si orientation and constants, the measured spread 9 %;
+# the hybrid mode's frequency 6 % as the block's.
+smoke = { block_f_rel_tol = 0.06, g_rel_tol = 0.3, f_rel_tol = 0.06 }
+full = { block_f_rel_tol = 0.06, g_rel_tol = 0.3, f_rel_tol = 0.06 }
+
+[bochmann2013]
+# Bochmann et al., Nat. Phys. 9, 712 (2013) and SI: AlN OMC beam, 0.33 x 1 x 100 µm, Al electrodes. All measured:
+# the driven extensional modes read off Fig. 2a (±1 MHz; Fig. 2d labels 41, 130, 170), the electrode capacitance
+# (SI p. 2), the static tuning dω_cav/dV_dc = 2π x 310 MHz/V (p. 714, Fig. 2c). No simulated number is given.
+extensional_MHz = [41.7, 126.0, 172.0]  # the first, third and fourth extensional modes
+C_fF = 12.0
+tuning_MHz_per_V = 310.0
+# Tolerances a priori: the modes 5 % after fitting one length (the read-off ±1 MHz, the holes and the anchors left
+# out); C 30 % (the electrode length found from the modes rests on the guessed Al thickness, ±20 %, and the
+# coverage of the beam's width); the tuning a factor of 2 either way (log2 within ±1): no electrode or cavity
+# geometry and no AlN photoelastic constants.
+smoke = { mode_rel_tol = 0.05, C_rel_tol = 0.3, tuning_log2_tol = 1.0 }
+full = { mode_rel_tol = 0.05, C_rel_tol = 0.3, tuning_log2_tol = 1.0 }
+
+[shao2019]
+reference = "published simulation: Shao et al., Optica 6, 1498 (2019), doi 10.1364/OPTICA.6.001498, Supplement 1"
+location = "Supplement 1, Table S1 (p. 3), Eqs. S1-S6 (moving boundary, photoelastic, electro-optic), S10 (VpiL), S11 (g0); geometry p. 1499 and Fig. 2(c)"
+kind = "published simulation (2D cross-section)"
+what = "piezoelectric eigenmodes of a cross-section (Bloch cell, k = 0) and the optical mode at beta; MB, PE and EO index changes per phonon"
+geometry = "suspended X-cut LN, 0.8 um film, rib etched 0.4 um, 0.95 um top, 70 deg sidewalls, 10 um span; 4 Au fingers, pitch 0.6 um, 0.3 um wide, 83 nm"
+materials = "Kovacs LN constants (theirs not stated); Weis & Gaylord p as usually quoted; clamped r at 633 nm; Au solid fingers"
+# Table S1: polarization, f (GHz), dn MB, dn PE, dn EO, dn tot (1e-12, per phonon of amplitude 2 x_zpf),
+# VpiL (V cm), Vpi (V, L = 100 um), g0/2pi (kHz, racetrack, eta 0.15, their alpha = 2 x_zpf)
+table_s1 = [
+    ["TE", 1.55, 0.36, 1.40, 30.5, 32.26, 0.0692, 6.92, 0.5],
+    ["TE", 2.17, -0.84, 1.11, 71.43, 71.70, 0.0436, 4.36, 1.1],
+    ["TE", 2.40, -0.80, -5.08, 23.06, 17.17, 0.2009, 20.1, 0.27],
+    ["TE", 3.16, -3.07, 41.68, 26.38, 64.99, 0.0703, 7.03, 1.0],
+    ["TE", 3.24, -4.24, 47.84, 58.91, 102.5, 0.0454, 4.54, 1.6],
+    ["TM", 1.55, 4.19, 24.29, -8.79, 19.69, 0.113, 11.3, 0.3],
+    ["TM", 2.17, 8.39, 67.97, -24.03, 52.33, 0.0599, 5.99, 0.8],
+    ["TM", 2.40, 0.87, 22.26, -9.37, 13.72, 0.2505, 25.1, 0.2],
+    ["TM", 3.16, 15.09, 42.06, -4.28, 52.87, 0.0863, 8.63, 0.8],
+    ["TM", 3.24, 21.03, 70.63, -15.75, 75.90, 0.0616, 6.16, 1.2],
+]
+# Tolerances a priori: their elastic, piezoelectric and dielectric constants are not stated (mode shapes and the
+# strain under the rib move with them); p31 differs by 12 % between Weis & Gaylord and Krupych, r33 by about 10 %
+# between 633 and 1550 nm; the slab/rib split (0.4/0.4 nominal, 0.37/0.43 in the figure) and the electrodes'
+# condition change the mode. 30 % on the large parts, 60 % on MB (a few % of the total, from cancelling faces).
+# The frequency is that of the mode picked within +-5 %: it passes by construction and is reported.
+# The n^5 of Eqs. S3/S5 as printed is n_eff^5 (Eq. S2's n, "the optical mode index"); ours is n_eff n_mat^4.
+# run(prefactor="mode") compares theirs; the default compares ours, and both are in the notes. Smoke, 17 December
+# 2026, theirs: MB 4.21, PE 38.7, EO 86.4, tot 120.8 (EO fails, 1.47 times; the rest passes).
+smoke = { f_rel_tol = 0.05, dn_rel_tol = 0.3, mb_rel_tol = 0.6, g0_rel_tol = 0.4 }
+full = { f_rel_tol = 0.05, dn_rel_tol = 0.3, mb_rel_tol = 0.6, g0_rel_tol = 0.4 }
+
+[sarabalis2020]
+reference = "published simulation: Sarabalis et al., APL Photonics 5, 086104 (2020), doi 10.1063/5.0012288"
+location = "Fig. 2(a) (simulated k2_eff of the Rayleigh-like wave against theta_x), Eq. 1; geometry p. 4"
+kind = "read off a figure (published unit-cell simulation)"
+what = "anti-periodic one-finger IDT cell (Bloch phase -1 along the wave, k = 0 along the fingers), coupled u and phi, shorted against floating finger"
+geometry = "X-cut LN slab 225 nm on c-sapphire (3 periods deep here, clamped), Al finger 200 nm, 2 um wide (not stated), period 8 um"
+materials = "Andrushchak 2009 LN; sapphire Wachtman 1960 (c) and Auld (eps), its a axis along LN Z; Al as a solid"
+# Fig. 2(a), Rayleigh-like, read off (+-0.01 %-points)
+rayleigh_angles = [-90, -80, -70, -60, -50, -40, -35, -30, -25, -20, -10, 0, 5, 8, 10, 20, 25, 30, 40, 50, 60, 70, 80, 90]
+rayleigh_k2_percent = [0.045, 0.067, 0.154, 0.29, 0.43, 0.544, 0.579, 0.587, 0.558, 0.49, 0.35, 0.22, 0.148, 0.112, 0.091, 0.012, 0.004, 0.035, 0.10, 0.124, 0.114, 0.083, 0.052, 0.045]
+peak_k2_percent = 0.587
+peak_angle = -31.0
+zero_angle = 24.0
+# Tolerances a priori: their elastic, piezoelectric and dielectric constants are not stated (k2 goes as e^2/(c eps):
+# 5-10 % between sets is 10-20 % in k2); the finger width (metallization) and the electrodes' mass move k2 by up to
+# 20 %; the angles of the peak and the zero follow the crystal and are robust (5 degrees, the sweep's step at full).
+# Below 0.05 % (near the zero) the difference is compared, absolutely.
+smoke = { k2_rel_tol = 0.3, k2_abs_tol = 0.05, angle_abs_tol = 5.0 }
+full = { k2_rel_tol = 0.3, k2_abs_tol = 0.05, angle_abs_tol = 5.0 }
+
+[han2016]
+reference = "published analytic estimate and measurement: Han, Zou & Tang, PRL 117, 123603 (2016), doi 10.1103/PhysRevLett.117.123603, supplement"
+location = "supplement p. 2 (S Eqs. 8-12: g in the 3D-LC limit 2pi x 1.9 MHz, field in the AlN 2pi x 50 MHz); p. 4 (FSR 9.12 MHz measured)"
+kind = "analytic (their estimate) and measured"
+what = "1D thickness column of the stack in prisms (mirror sides: plane waves), coupled u and phi with plate electrodes grounded, piezo.transduction: g = Omega/2 sqrt(C_m / (C0 + C_m))"
+geometry = "AlN 550 nm on Si 500 um (oxide left out); plates on the stack, or on the AlN alone"
+materials = "guessed: e33 1.55 C/m^2, eps_AlN 9, eps_Si 11.7; phofo_sim's AlN stiffness and density, Si [110] along the normal (Hall 1967)"
+g_3d_MHz = 1.9
+g_max_MHz = 50.0
+fsr_MHz = 9.12
+# Tolerances a priori: their 1.9 and 50 MHz are two digits, and the guessed constants give 1.85 and 48.8 (3 %); the
+# AlN is 0.51 of an acoustic half-wavelength off their optimum by under 1 % in g. Against S Eq. 12 in the same
+# constants: the AlN's own mass (0.15 % of the stack) and its thickness against lambda/2. FSR: the wafer's
+# thickness (500 um nominal, +-10-25 um) and the oxide, 3 %.
+smoke = { g_rel_tol = 0.08, formula_rel_tol = 0.03, fsr_rel_tol = 0.03 }
+full = { g_rel_tol = 0.08, formula_rel_tol = 0.02, fsr_rel_tol = 0.03 }
+
+[chu2017]
+reference = "published semi-analytic model and measurement: Chu et al., Science 358, 199 (2017), doi 10.1126/science.aao1511, supplementary materials"
+location = "S p. 6-7, Eqs. S1-S4 (cylinder modes, g with c33 390 GPa, d0 1 pm/V, E0 2.9e-2 V/m); Fig. S4a (g x 0.85); p. 2 (FSR 13.2 MHz, h 420 um); Fig. 2A (nu0 6.65235 GHz, m = 1, 2 at +0.34, +1.0 MHz)"
+kind = "semi-analytic (their model, recomputed), read off a figure, and measured"
+what = "their Eqs. S2-S4 (hbar.chu_formula); a 1D thickness column of AlN on sapphire in prisms (mirror sides: plane waves), longitudinal modes, g with their coupling and the FE mode's normalization"
+geometry = "AlN 0.9 um on c-axis sapphire 420 um, free faces; disk 200 um across (J0 profile)"
+materials = "phofo_sim's AlN; sapphire Wachtman 1960 as in sarabalis2020"
+g_formula_kHz = 310.15  # Eq. S4 recomputed (hbar 1.0546e-34); the text has "~300 kHz"
+g_fit_kHz = 260.0       # Fig. S4a, x 0.85, read off (+-10 kHz)
+offsets_MHz = [0.36262, 1.01496]    # Eq. S2, m = 1, 2, recomputed
+measured_offsets_MHz = [0.34, 1.0]    # Fig. 2A labels
+fsr_MHz = 13.2
+# Tolerances a priori: the formula against its recomputation, 1e-3 (the same equations); against Fig. S4a's 260 kHz,
+# the read-off's +-10 kHz (4 %). FSR: h measured, sapphire's c33 and density about 1 %, the AlN's loading: 2 %. The FE
+# g against the formula: their cylinder's density c33 / v_l^2 = 3165 kg/m^3 against sapphire's 3986 puts the FE
+# 11 % lower, the AlN's thickness (0.54 of its wavelength, not 0.5) about 1 %: 15 %.
+smoke = { formula_rel_tol = 1e-3, figure_rel_tol = 0.04, fsr_rel_tol = 0.02, fe_g_rel_tol = 0.15 }
+full = { formula_rel_tol = 1e-3, figure_rel_tol = 0.04, fsr_rel_tol = 0.02, fe_g_rel_tol = 0.15 }
+
+[jiang2019]
+# Jiang et al., Optica 6, 845 (2019) and Supplement 1: LiNbO3 piezo-optomechanical crystal. Read off figures at
+# 300-1200 dpi; the bands ±0.01 GHz, Fig. S3 ±3 kHz. Mirror bands in Y-cut
+# phi = 0 (crystal Z along the beam), the only cut here with their y-symmetry classes.
+mirror_gap_GHz = [1.48, 2.17]       # p. 2 (Fig. 1(d) reads 1.481-2.162)
+mirror_symmetric_gamma_GHz = [1.06, 2.25, 2.41, 2.94, 3.70, 4.57, 4.76]
+mirror_symmetric_x_GHz = [1.10, 1.27, 1.48, 2.22, 2.73, 2.84, 3.94, 4.35, 4.94]
+mirror_antisymmetric_gamma_GHz = [0.94, 2.36, 4.09, 4.48, 4.55, 4.93]
+mirror_antisymmetric_x_GHz = [1.50, 1.58, 2.04, 2.96, 3.27, 3.79, 3.90, 4.72]
+optical_gap_at_X_THz = [179.1, 208.7]   # Fig. 1(c), +-0.3 THz
+shield_gap_GHz = [1.65, 2.33]       # p. 3 (Fig. 1(e) reads 1.652-2.340)
+shield_gamma_GHz = [0.88, 1.21, 1.65, 2.34, 2.80, 3.00]
+shield_x_GHz = [0.19, 0.26, 0.47, 0.52, 0.56, 1.26, 1.61, 2.78, 2.85]
+p22_x135 = 0.30                     # S-p.2, "~0.3"; Andrushchak's p turned gives 0.304
+g0_x135_kHz = 222.0                 # Fig. S3(a)
+g_pe_x135_kHz = 210.0               # Fig. S3(a)
+g_mb_kHz = 10.5                     # Fig. S3, the same at every angle
+g0_x90_kHz = 73.0                   # Fig. S3(a)
+g0_y90_kHz = 72.0                   # Fig. S3(b)
+breathing_GHz = 2.1                 # p. 2, "~2.1"; Fig. 1(d, e) draw a line at 1.90
+effective_mass_fg = 645.0           # p. 2
+# Fig. S3, the whole sweep (kHz, +-3): reported beside ours, not compared
+g0_sweep_fig_s3 = "X-cut 135°: 222 (PE 210), ~60°: 125, 90°: 73 (PE 62), 0°: 24 (PE -35); Y-cut ~50°: 169 (PE 157), ~130°: 153 (PE 140), 90°: 72 (PE 61), 0°: 30 (PE -40)"
+# Tolerances a priori: the constants (theirs, not given, against Kovacs's) move the bands by 2-3 %, reading the figures
+# 0.5 %, the smoke mesh 1 % (smoke against medium at order 3, the uncoupled Y-cut cell); the shield's geometry (axes
+# perhaps swapped, wall angle not stated, connector 50 nm in the text and ~70 nm in the SEM) 5 %. g0: n^4 with an
+# isotropic n = 2.2 against their anisotropic eps (5 %), the mode profiles' geometry (sidewalls, taper read off) 10 %;
+# g_MB, a surface term, twice that and more. The smoke cavity (taper only, optics at order 1) is not converged: its
+# tolerances are the full ones widened, and it fails (module docstring).
+# Measured 15 December 2026, office desktop, 2 threads, smoke: the mirror cell coupled passes (gap 1.455-2.155 GHz,
+# mean deviations 0.9-2.6 %, 30k unknowns per class, 142 s), uncoupled fails (gap 1.382-2.087 GHz, 89 s); optics
+# passes (178.8-209.6 THz, 84k unknowns, 23 s); the shield fails (1.875-2.551 GHz, 9.9k unknowns, 15 s); g0 fails
+# (X-cut 135 deg: 93 kHz, PE 91, MB 2.0; f_m 2.229 GHz, m_eff 934 fg; 0.18M + 0.19M unknowns, 166 s). 16 December
+# 2026, 0.75 um of air and a 0.5 um PML, 4 threads: g0 fails (X-cut 135 deg: 164 kHz, PE 157, MB 6.6; f_m 2.165 GHz,
+# m_eff 2202 fg; optical 200.2 THz, Q 2.9e3; 0.22M + 0.21M unknowns, 181 s).
+smoke = { gap_rel_tol = 0.04, bands_mean_tol = 0.04, optical_rel_tol = 0.04, shield_rel_tol = 0.06, p22_rel_tol = 0.05, g0_rel_tol = 0.25, g_mb_rel_tol = 0.5, breathing_rel_tol = 0.1, mass_rel_tol = 0.3 }
+full = { gap_rel_tol = 0.03, bands_mean_tol = 0.03, optical_rel_tol = 0.03, shield_rel_tol = 0.05, p22_rel_tol = 0.05, g0_rel_tol = 0.15, g_mb_rel_tol = 0.3, breathing_rel_tol = 0.1, mass_rel_tol = 0.2 }
+
+[jiang2020]
+# Jiang et al., Nat. Commun. 11, 1166 (2020), Supplementary Fig. 1, right panel: the Jiang 2019 mirror cell in X-cut
+# LiNbO3 at 135 deg, read off (+-0.01 GHz; the arrow's ka/pi +-0.02).
+window_at_X_GHz = [1.43, 1.85]
+breathing_line_GHz = 1.85           # their dashed line, the measured breathing mode
+l1_crossing_ka_pi = 0.40
+gamma_GHz = [0.85, 0.92, 2.02, 2.11, 2.39, 2.57, 3.19]
+x_GHz = [0.98, 1.12, 1.32, 1.39, 1.43, 1.85, 2.14, 2.50, 2.60, 2.71, 2.99, 3.43]
+# Their simulated cell lies about 7 % lower in frequency than the 2019 design. Jiang 2019, Fig. 4(a, b) shades "the
+# simulated mechanical bandgap of the nanobeam mirror unit cell" at 1.38-2.02 GHz (read off, +-0.01 GHz), 0.933 and
+# 0.931 times its Fig. 1(d)'s 1.48-2.17 GHz for the same design; what that simulation changed is not stated. Our
+# frequencies are multiplied by it, fixed before the comparison, not fitted (jiang2020.py docstring).
+simulation_scale = 0.93
+# Dahmani et al., PR Applied 13, 024069 (2020), App. B (FEM): the 1.92 um-pitch IDT's unit cell at Gamma (layout from
+# their Sec. II: 50 % duty, fingers ending 300 nm from 400 nm bus wires).
+idt_fs_MHz = 1683.0
+idt_fp_MHz = 1795.0
+idt_k2 = 0.1697                     # Eq. B3, pi^2/8 (fp^2/fs^2 - 1)
+idt_c0_fF = 1.339                   # per period, from the susceptance near dc (piezoelectric slab): reported only
+# Tolerances a priori: as [jiang2019]'s for the bands; the crossing: 3 % in frequency moves it by 0.02 in ka/pi on
+# a band rising 2.5 GHz per unit of ka/pi. The IDT: 5 % in f, 30 % in k2, which goes as f_p - f_s (set when the
+# layout was thought unstated; kept).
+# Measured 15 December 2026, office desktop, 2 threads, smoke: coupled fails (window at X 1.601-1.980 GHz, crossing
+# 0.384, mean deviations 5.5 % and 4.3 %; 53k unknowns, 113 s); uncoupled (1.541-1.878 GHz, 0.412, 4.4 % and 3.6 %,
+# 54 s). The IDT cell: f_s 1675, f_p 1782 MHz, k2 0.163 (passes), 38 s; with the fingers across the whole width and
+# no bus wires (first guess) k2 0.31; with their e x 0.67 (Sec. II, for the S-matrix) on the stated layout 0.096.
+# Measured 17 December 2026, office desktop, 1 thread, smoke, ours x simulation_scale: coupled 1.489-1.841 GHz
+# (+4.1 %, fails; -0.5 %), crossing 0.427, mean deviations 1.4 % and 2.1 %, the best-fitting scale 0.929 (1.7 %);
+# 53k unknowns, 152 s, 1.3 GB. Uncoupled 1.433-1.747 GHz (upper edge -5.6 %), crossing 0.459, 5.0 % and 4.1 %,
+# fitted 0.964 (2.8 %).
+smoke = { edge_rel_tol = 0.04, crossing_rel_tol = 0.08, bands_mean_tol = 0.04, idt_f_rel_tol = 0.05, idt_k2_rel_tol = 0.3 }
+full = { edge_rel_tol = 0.03, crossing_rel_tol = 0.06, bands_mean_tol = 0.03, idt_f_rel_tol = 0.05, idt_k2_rel_tol = 0.3 }
+
+[pla2018]
+reference = "Pla et al., Phys. Rev. Applied 9, 044014 (2018), Fig. 10: the simulated strain under a 5 um x 50 nm Al wire on Si after cooling to 20 mK, digitized"
+what = "mechanics.Cooldown and release: the thermal mismatch of Al on Si, the elastic strain (Release.strain_at) in the cross-section"
+quantities = [
+    "strain across the wire, eps_perp, at 0-5 um from its centre and 0.1-0.6 um deep",
+    "vertical strain eps_zz and the shear |eps_perp z| at the same points",
+    "the strain along the wire, zero (plane strain)",
+]
+plane_strain_abs_tol = 2e-3   # the largest |eps_par|, in 1e-4: zero in plane strain; the slab between its mirror planes gives 7e-4
+
+# Tolerances: |ours - theirs| <= rel_tol |theirs| + abs_tol. The figure is colour-banded, read to about +-0.06e-4
+# (abs_tol, in units of 1e-4; sqrt(2) of it for the shear, read from one component). Their Al constants, substrate and expansion data are not given (pla2018.py): the core
+# points to 35 %, those 0.4-0.6 um from the wire's edge (at 2.41 um in the figure, not 2.5) to 70 %.
+# Measured 16 December 2026, smoke (81k elements, 350k unknowns, 15 s at 4 threads): ours larger than theirs near
+# the surface (15-35 % at 0.1 um under the wire's centre and 4-5 um out), equal to 2 % at 0.6 um under its centre;
+# a least-squares scale of 1.075 over the points read to +-0.1e-4; the largest |eps_par| 7e-8 (1e-3 of the strain).
+[pla2018.smoke]
+abs_tol = 0.06
+core_rel_tol = 0.35
+edge_rel_tol = 0.70
+
+[pla2018.full]
+abs_tol = 0.06
+core_rel_tol = 0.35
+edge_rel_tol = 0.70
+
+[conti2024]
+reference = "Conti et al., arXiv 2408.17382 (2024), Fig. 4: the von Mises stress between Al contacts on SiO2 on Si at 3 K, their finite-element model (4b) and the measurement (4a), read off the figure"
+what = "mechanics.Cooldown in stages (oxide from 1223 K, Al from 573 K), a patterned prism stack (mesh.film.extrude_stack), the stress at the donors' depth"
+quantities = [
+    "the shape of sigma_v at 150 nm along y = 0 and x = 0 (over its value at the centre), against their model, from their stated cooldown",
+    "sigma_v at 150 nm along y = 0 against their measurement, from Al stress-free at room temperature",
+]
+# Fig. 4, read off (BENCHMARK_DATA.md): sigma_v in MPa at 150 nm (assumed), [position in um, value]: their model
+# along y = 0 (x) and along x = 0 (y), and the measurement along y = 0 (x)
+fem_along_x = [[0.0, 0.84], [5.0, 0.84], [10.0, 0.78], [15.0, 0.72], [20.0, 0.61], [24.0, 0.415]]
+fem_along_y = [[2.0, 0.90], [4.0, 1.09], [5.0, 1.235], [6.0, 1.5], [7.0, 2.05], [8.0, 3.0], [9.0, 7.1]]
+measured_along_x = [[0.0, 1.02], [5.0, 0.98], [10.0, 0.935], [15.0, 0.87], [20.0, 0.665]]
+
+# Tolerances: the figure's colour bar is logarithmic, read to about +-10 %; their elastic constants, orientation,
+# domain and the depth of their maps are not given (conti2024.py).
+# Measured 16 December 2026, smoke (50k prisms -> 219k unknowns, two releases, about 100 s at 4 threads; a mesh of
+# 605k unknowns gives the same to 2 %, 4 % at y = 9 um): from Al at 573 K sigma_v is 3.2-3.3 times their model's
+# along both lines (2.4 at y = 9 um, 1 um from the contact, where the field changes fastest), so the shape agrees to
+# about 10 %; from Al at 293 K sigma_v is the measured to 6 % at the centre, 13 % at x = 20 um. At y = 9 um, 1 um from
+# the contact, ours is 25 % (30 % on the finer mesh) below theirs: the field rises by about 3 per um there (in units
+# of the centre's), so the figure's +-0.2 um in position adds about 12 % to its +-10 % (edge_rel_tol).
+[conti2024.smoke]
+shape_rel_tol = 0.20
+edge_rel_tol = 0.35
+measured_rel_tol = 0.20
+
+[conti2024.full]
+shape_rel_tol = 0.20
+edge_rel_tol = 0.35
+measured_rel_tol = 0.20
+
+[youssefi2025]
+reference = "Youssefi et al., arXiv 2501.03211 (2025): 200 nm Al drums over trenches in Si, tension 350 MPa (+-10 %) at 10 mK from f against R (Fig. 13b), 2 MHz at R = 70 um (Fig. 14)"
+what = "mechanics.Cooldown of a clamped Al film on Si; release; the fundamental mode on the released stress (prestress)"
+quantities = [
+    "the released biaxial stress, exact -E/(1 - nu) eps*",
+    "the fundamental frequency against the membrane of that stress",
+    "the stress and the 70 um drum's frequency against the measured",
+]
+measured_stress_MPa = 350.0       # +-10 %, the fit to the drums (Fig. 13b, Eq. 2)
+measured_radius_um = 70.0         # the drums of Fig. 14 (SI Fig. S1)
+measured_frequency_MHz = 2.0      # their mean, 103 drums
+their_E_GPa = 70.0                # the E of their Eq. 1 (SI 7.2): bulk Al's, as electrode_metal("Al")
+
+# Tolerances: the release is exact for a flat clamped film but for the clamped rim's boundary layer, which the
+# prisms don't resolve (1.1 % smoke, 0.8 % with 4 um triangles; stress_rel_tol 2 %); the frequency is the membrane's plus
+# the rim's bending, 2 sqrt(D / sigma h) / R ~ 2 % (membrane_rel_tol 4 %). Against the measurement: their fit
+# +-10 %, an evaporated film's E 15-30 % below the bulk's, its room-temperature stress not given: 30 % on the
+# stress, 15 % on the frequency (which goes as its square root).
+# Measured 16 December 2026, smoke (R = 70 um, 3.6k unknowns, seconds): 429 MPa (exact 425), fundamental 2.228 MHz
+# (the membrane of 429 MPa: 2.180, +2.2 % from the rim's bending); against the measured 350 MPa +23 %, 2.0 MHz +11 %;
+# their Eq. 1 (E eps*, uniaxial) gives 276 MPa. A film E of 58 GPa, 17 % below the bulk's, would give 350 MPa.
+[youssefi2025.smoke]
+stress_rel_tol = 0.02
+stress_abs_tol = 0.5
+membrane_rel_tol = 0.04
+measured_stress_rel_tol = 0.30
+measured_frequency_rel_tol = 0.15
+one_over_r_abs_tol = 0.01
+
+[youssefi2025.full]
+stress_rel_tol = 0.02
+stress_abs_tol = 0.5
+membrane_rel_tol = 0.04
+measured_stress_rel_tol = 0.30
+measured_frequency_rel_tol = 0.15
+one_over_r_abs_tol = 0.01
+
+[nist_drums]
+reference = "The NIST group's Al vacuum-gap drums on sapphire: Teufel 2011 (Nature 471, 475), Palomaki 2013, Lecocq 2015, Peterson 2019; their fundamentals, Peterson's next four modes read off its Fig. 5"
+what = "mechanics.Cooldown on a sapphire substrate (sapphire_expansion), the release of a clamped drum, its modes under the released stress scaled to the measured fundamental"
+quantities = [
+    "the released biaxial stress of Al on c-plane sapphire, exact",
+    "Peterson 2019's modes 2-5 over its fundamental, with the tension fitted to the fundamental",
+    "per drum, the share of the flat clamp's tension that reproduces its fundamental (notes)",
+]
+# Peterson 2019, Fig. 5, read off (+-0.1 MHz): the next four modes, by the family they are taken for. (1,1), a pair
+# in a round drum, is split by 4 % (the lead, the ring of holes); (2,1), a pair too, shows one peak.
+peterson_modes_MHz = { "(1,1)" = [15.5, 16.1], "(2,1)" = [21.5], "(0,2)" = [23.7] }
+
+# Tolerances: the release is exact but for the clamped rim's boundary layer (youssefi2025: 1 % at 10 um triangles
+# on 200 nm, here 100 nm: 2 %); Peterson's modes are read to +-0.1 MHz, the drum's thickness (100 nm) assumed and its
+# ring of holes and lead left out: 5 %.
+# Measured 16 December 2026, full (five drums, 87 s at 4 threads): the stress 0.4-0.5 % above exact; Peterson's (1,1)
+# 1.6 and 2.2 % (their pair split by 4 %), (2,1) 0.6 %, (0,2) 1.1 % from the read-off modes. Kept: 21-22 % of the
+# flat clamp's tension at 15 um (81-85 MPa), Lecocq 71 % (274 MPa), Peterson 38 % (146 MPa); smoke within 1 % of these.
+[nist_drums.smoke]
+stress_rel_tol = 0.02
+mode_rel_tol = 0.05
+
+[nist_drums.full]
+stress_rel_tol = 0.02
+mode_rel_tol = 0.05
+
+[phonon_conductivity]
+reference = "measured: Ju & Goodson, Appl. Phys. Lett. 74, 3005 (1999); Asheghi, Touzelbaev, Goodson, Leung & Wong, J. Heat Transfer 120, 30 (1998)"
+location = "Ju & Goodson Fig. 2 (k at 300 K against thickness); Asheghi et al. Fig. 5 (k against T, log-log, die no. 1); read off the figures, see BENCHMARK_DATA.md"
+kind = "measured, digitized"
+what = "experimental.phonon_conductivity (spectral) and the gray term of materials.silicon_conductivity against silicon films; no mesh (experimental/phonon_conductivity_benchmark.py)"
+# (thickness in nm, k in W/(m K)) at 300 K, read off Fig. 2 (the thicknesses 3-5% above the 74-240 nm of the text
+# at both ends; the figure's own triangles of Asheghi's 0.42, 0.72 and 0.83 µm layers read within 5% of these).
+ju_goodson_1999 = [[78.0, 75.0], [85.0, 77.0], [143.0, 83.0], [154.0, 87.0], [239.0, 90.0], [246.0, 100.0]]
+ju_goodson_rel_tol = 0.2   # error bars of about ±13 W/(m K) read off the figure
+asheghi_rel_tol = 0.25     # "near 21 percent at room temperature" and up to 25% cold (p. 33)
+
+# Asheghi et al. 1998, Fig. 5 (log-log): per layer, (T in K, k in W/(m K)).
+[[phonon_conductivity.asheghi_1998]]
+thickness_um = 1.6
+points = [[20.0, 66.0], [29.1, 131.0], [49.3, 314.0], [83.4, 370.0], [153.0, 286.0], [302.4, 141.0]]
+
+[[phonon_conductivity.asheghi_1998]]
+thickness_um = 0.83
+points = [[25.4, 49.0], [29.0, 106.0], [59.2, 209.0], [85.0, 256.0], [154.9, 179.0], [292.9, 98.5]]
+
+[[phonon_conductivity.asheghi_1998]]
+thickness_um = 0.42
+points = [[20.0, 30.0], [29.4, 72.0], [56.6, 184.0], [95.3, 198.0], [182.7, 147.0], [302.4, 90.0]]

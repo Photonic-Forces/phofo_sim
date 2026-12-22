@@ -1,0 +1,509 @@
+{
+ "weaver_fig1h": {
+  "scale_bar_px": 314,
+  "bar_nm": 10000.0,
+  "nm_per_px": 31.84713375796178,
+  "block_orange_rows": [
+   225,
+   258
+  ],
+  "block_orange_length_nm": 1082.8025477707006,
+  "far_end_row": 694.0,
+  "block_end_to_far_end_nm": 13885.350318471337,
+  "note": "native raster 63.7 nm/px: lengths \u00b10.1 \u00b5m; the holes are not counted (1-2 px each)",
+  "block_orange_column": 416.77839335180056
+ },
+ "weaver_fig1i": {
+  "scale_bar_px": 240,
+  "bar_nm": 1000.0,
+  "nm_per_px": 4.166666666666667,
+  "block_orange": {
+   "length_nm": 1025.0,
+   "width_nm_median_row": 329.1666666666667,
+   "rows": [
+    327,
+    572
+   ],
+   "columns": [
+    367,
+    449
+   ]
+  },
+  "resonator_side_rows": [
+   {
+    "row": 107,
+    "magenta_runs_nm": [
+     158,
+     188
+    ]
+   },
+   {
+    "row": 117,
+    "magenta_runs_nm": [
+     158,
+     183
+    ]
+   },
+   {
+    "row": 127,
+    "magenta_runs_nm": [
+     150,
+     183
+    ]
+   },
+   {
+    "row": 137,
+    "magenta_runs_nm": [
+     158,
+     179
+    ]
+   },
+   {
+    "row": 147,
+    "magenta_runs_nm": [
+     154,
+     188
+    ]
+   },
+   {
+    "row": 157,
+    "magenta_runs_nm": [
+     154,
+     183
+    ]
+   },
+   {
+    "row": 167,
+    "magenta_runs_nm": [
+     154,
+     179
+    ]
+   },
+   {
+    "row": 177,
+    "magenta_runs_nm": [
+     154,
+     183
+    ]
+   },
+   {
+    "row": 187,
+    "magenta_runs_nm": [
+     150,
+     175
+    ]
+   },
+   {
+    "row": 197,
+    "magenta_runs_nm": [
+     154,
+     179
+    ]
+   },
+   {
+    "row": 207,
+    "magenta_runs_nm": [
+     150,
+     179
+    ]
+   },
+   {
+    "row": 217,
+    "magenta_runs_nm": [
+     154,
+     179
+    ]
+   },
+   {
+    "row": 227,
+    "magenta_runs_nm": [
+     154,
+     179
+    ]
+   },
+   {
+    "row": 237,
+    "magenta_runs_nm": [
+     158,
+     179
+    ]
+   },
+   {
+    "row": 247,
+    "magenta_runs_nm": [
+     154,
+     179
+    ]
+   },
+   {
+    "row": 257,
+    "magenta_runs_nm": [
+     167,
+     188
+    ]
+   },
+   {
+    "row": 267,
+    "magenta_runs_nm": [
+     167,
+     183
+    ]
+   },
+   {
+    "row": 277,
+    "magenta_runs_nm": [
+     167,
+     183
+    ]
+   },
+   {
+    "row": 287,
+    "magenta_runs_nm": [
+     12,
+     154,
+     188
+    ]
+   },
+   {
+    "row": 297,
+    "magenta_runs_nm": [
+     12,
+     12,
+     150,
+     154
+    ]
+   }
+  ],
+  "holes_resonator_side": [
+   {
+    "centre_row": 153.4,
+    "along_nm": 319,
+    "across_nm": 175
+   },
+   {
+    "centre_row": 265.5,
+    "along_nm": 322,
+    "across_nm": 174
+   }
+  ],
+  "holes_cavity_side": [
+   {
+    "centre_row": 624.0,
+    "along_nm": 276,
+    "across_nm": 176
+   },
+   {
+    "centre_row": 735.2,
+    "along_nm": 315,
+    "across_nm": 174
+   }
+  ],
+  "beam_width_nm_below_block": {
+   "median": 495.83333333333337,
+   "max": 508.33333333333337,
+   "n": 26,
+   "note": "outer cyan edges per row, holes included; the max is the width beside a hole-free row"
+  }
+ },
+ "weaver_fig1d": {
+  "nm_per_px": 18.275862068965516,
+  "scale": "beam width in the drawing = 530 nm (Table S1); outline-to-outline, \u00b11 px = \u00b13.5 %",
+  "beam_columns": [
+   903,
+   932
+  ],
+  "centre_index": 8,
+  "y_px": [
+   33.41,
+   59.73,
+   85.53,
+   110.94,
+   134.5,
+   157.5,
+   179.0,
+   199.27,
+   219.12,
+   238.76,
+   259.06,
+   280.6,
+   303.44,
+   327.51,
+   352.74,
+   378.57,
+   404.62
+  ],
+  "along_nm": [
+   311,
+   311,
+   311,
+   274,
+   256,
+   219,
+   201,
+   183,
+   183,
+   183,
+   201,
+   219,
+   256,
+   292,
+   292,
+   292,
+   311
+  ],
+  "across_nm": [
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183,
+   183
+  ],
+  "spacing_nm": [
+   481.0,
+   471.6,
+   464.3,
+   430.7,
+   420.3,
+   392.9,
+   370.5,
+   362.8,
+   358.9,
+   370.9,
+   393.7,
+   417.4,
+   439.9,
+   461.1,
+   472.0,
+   476.2
+  ],
+  "crop_px": [
+   880,
+   0,
+   960,
+   427
+  ]
+ },
+ "weaver_fig1e": {
+  "read_by_eye_native_px": {
+   "beam_lines_x": [
+    1193.3,
+    1294.3
+   ],
+   "base_x": [
+    1187.3,
+    1300.0
+   ],
+   "base_y": [
+    112.3,
+    328.3
+   ],
+   "top_face_x": [
+    1202.3,
+    1285.7
+   ],
+   "top_face_y": [
+    125.7,
+    314.3
+   ],
+   "hole_above_centre_y": 87.3,
+   "hole_below_centre_y": 354.0,
+   "hole_above_axes_px": [
+    48.3,
+    35.0
+   ]
+  },
+  "scale": "beam width in the drawing = 530 nm (Table S1); a top view, perhaps not orthographic",
+  "nm_per_px": 5.247524752475248,
+  "crop_px": [
+   1170,
+   55,
+   1320,
+   395
+  ]
+ },
+ "vanthiel_fig1a": {
+  "nm_per_px": 24.242424242424242,
+  "tick_pitch_px": 41.25,
+  "ticks_px": [
+   610.0,
+   650.5,
+   692.5,
+   733.0,
+   774.5,
+   816.5,
+   856.5,
+   898.5,
+   939.5,
+   980.5,
+   1022.5
+  ],
+  "block_orange_x_px": [
+   338,
+   383
+  ],
+  "block_orange_length_nm": 1115.1515151515152,
+  "beam_far_end_x_px": 944,
+  "hole_x_px": [
+   266.68,
+   286.91,
+   307.44,
+   327.71,
+   390.3,
+   410.37,
+   430.67,
+   450.74,
+   470.99,
+   491.01,
+   511.43,
+   531.33,
+   551.45,
+   571.16,
+   589.77,
+   607.54,
+   624.04,
+   639.93,
+   655.08,
+   670.52,
+   686.37,
+   703.34,
+   720.9,
+   739.5,
+   759.0,
+   779.11,
+   799.25,
+   819.62,
+   839.25,
+   859.69,
+   879.95,
+   900.1,
+   920.18
+  ],
+  "along_nm": [
+   301,
+   298,
+   307,
+   308,
+   295,
+   296,
+   295,
+   304,
+   287,
+   306,
+   289,
+   293,
+   286,
+   268,
+   244,
+   206,
+   180,
+   168,
+   175,
+   154,
+   165,
+   200,
+   224,
+   253,
+   275,
+   280,
+   282,
+   303,
+   280,
+   294,
+   284,
+   284,
+   281
+  ],
+  "across_nm": [
+   224,
+   221,
+   207,
+   206,
+   210,
+   227,
+   238,
+   224,
+   236,
+   231,
+   228,
+   225,
+   217,
+   213,
+   212,
+   207,
+   215,
+   200,
+   211,
+   206,
+   210,
+   227,
+   230,
+   229,
+   223,
+   225,
+   225,
+   204,
+   221,
+   222,
+   219,
+   219,
+   229
+  ],
+  "spacing_nm": [
+   490.4,
+   497.6,
+   491.4,
+   1517.6,
+   486.4,
+   492.1,
+   486.6,
+   490.8,
+   485.4,
+   495.1,
+   482.5,
+   487.6,
+   477.9,
+   451.1,
+   430.9,
+   399.9,
+   385.3,
+   367.3,
+   374.3,
+   384.1,
+   411.5,
+   425.6,
+   450.9,
+   472.7,
+   487.4,
+   488.3,
+   493.8,
+   475.9,
+   495.5,
+   491.3,
+   488.4,
+   486.7
+  ],
+  "centre_index": 18,
+  "beam_width_nm": {
+   "median": 540.5594405594405,
+   "std": 5.615690336561087
+  },
+  "note": "holes are 7-13 px across: their axes from second moments carry about \u00b125 nm; centres \u00b10.2 px",
+  "strip_rows_px": [
+   300,
+   395
+  ],
+  "beam_row_px": 346.0
+ }
+}
