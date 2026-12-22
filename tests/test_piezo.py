@@ -192,8 +192,9 @@ def test_impossible_electrodes_and_mirror_planes_are_refused(open_plate, free_bl
 
 
 @pytest.fixture(scope="module")
-def uncoupled_modes(open_plate):
-    return mechanics.solve(open_plate, near=F0, n_modes=2, symmetry=SYMMETRIC, order=3, quiet=True)
+def uncoupled_mode(open_plate):
+    """The fundamental alone: the next nearest is the free plate's rigid translation, at 0 Hz give or take round-off."""
+    return mechanics.solve(open_plate, near=F0, n_modes=1, symmetry=SYMMETRIC, order=3, quiet=True)
 
 
 @pytest.fixture(scope="module")
@@ -203,8 +204,8 @@ def shorted_modes(electroded_plate):
                            piezoelectric=ELECTRODES)  # fmt: skip
 
 
-def test_first_order_shift_of_the_open_plate(open_plate, uncoupled_modes):
-    modes = piezo.potentials(uncoupled_modes, piezo.Electrodes(outer="insulating"), quiet=True)
+def test_first_order_shift_of_the_open_plate(uncoupled_mode):
+    modes = piezo.potentials(uncoupled_mode, piezo.Electrodes(outer="insulating"), quiet=True)
     assert modes[0].frequency.real == pytest.approx(F0, rel=1e-6)
     assert modes[0].diagnostics["piezo_shift"] == pytest.approx(K2 / 2, rel=1e-6)
 
