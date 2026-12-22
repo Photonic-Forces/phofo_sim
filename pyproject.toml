@@ -61,7 +61,7 @@ Changelog = "https://github.com/Photonic-Forces/phofo_sim/blob/main/CHANGELOG.md
 include = ["phofo_sim*"]
 
 [tool.setuptools.package-data]
-"phofo_sim.benchmarks" = ["*.toml", "data/*.json"]
+"phofo_sim.benchmarks" = ["*.toml", "*.md", "data/*.json"]
 "phofo_sim.linalg" = ["*.c"]  # accelerate_shim.c, compiled on first use on a Mac
 
 [tool.pytest.ini_options]
