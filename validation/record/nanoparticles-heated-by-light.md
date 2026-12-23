@@ -86,7 +86,7 @@ heated evenly, steady (`benchmarks.setoura2013`), with Setoura et al., [ACS Nano
 sapphire 42.0, Au 314 W/(m K)). A quarter inside half-spheres of 1 µm of medium and substrate, h = k/r on each half of
 the outer face (exact for C/r). Smoke: order 3, the sphere's elements 0.3 a, the contact's r_c/2, 1,295 elements; full:
 order 4, 0.15 a, r_c/4, 3,959 elements. The exact check uses k_Au 10⁴ times theirs; sunk 0.3 nm is their Scheme 2b (a
-contact 5.5 nm across), their gold.
+contact 11 nm across), their gold.
 
 | half-embedded, isothermal: rise per watt | ours (smoke) | exact | smoke | full |
 | --- | --- | --- | --- | --- |

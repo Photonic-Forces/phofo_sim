@@ -522,7 +522,7 @@ not in the papers), as Leijssen 2017's fit (below) also says.
 - **[110] gives the isotropic fit again**; **[100] asks for more oxide stress and fits as well**: the beam and its
   supports are softer, the release leaves less in the beam, and the unstressed modes are 10% lower.
 - **The 10 µm notch's common mode stays apart**: a/b 1.57 released, 1.32 unstressed and measured.
-- −455 MPa is more than the −200 to −350 MPa usually quoted for a thermal oxide; a smaller undercut would ask for less.
+- −447 MPa is more than the −200 to −350 MPa usually quoted for a thermal oxide; a smaller undercut would ask for less.
   Leijssen's SEM gives 4.2 µm for that process (below).
 
 ## Primo 2020 split beam
