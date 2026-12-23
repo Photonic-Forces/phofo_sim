@@ -2,6 +2,8 @@
 The links are absolute because PyPI shows this file too, where relative ones break.
 -->
 
+![phofo_sim: a drum mode, light in a silicon disk, a gold nanosphere heated by a laser, and the optical and mechanical modes of a nanobeam](https://raw.githubusercontent.com/Photonic-Forces/phofo_sim/main/docs/figures/social_preview.png)
+
 # phofo_sim: 3D finite-element simulations of nanophotonic, nanomechanical and optomechanical devices
 
 phofo_sim is an open-source Python package for simulating nanophotonic, nanomechanical and optomechanical devices. It
