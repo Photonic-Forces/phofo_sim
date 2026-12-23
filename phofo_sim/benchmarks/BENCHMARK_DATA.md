@@ -2998,8 +2998,9 @@ sapphire and on membranes under an 80 MHz pulse train.
     0.2374, 0.185, 0.1587; h_m/2 0.2966 at 1.0 ns, 0.1735 at 2.4 ns.
   - Fig. 3e, the level before each pulse T(0⁻)/T(0⁺) at 12 ns (FIG3E_BEFORE): reference 0.219, D_m/2 0.255, h_m/2
     0.343, k_m/2 0.362.
-- **Found.** |h̃| within 4.8%, the halvings within 1.1%, the cooling under the train within 2.9%. Open: their level
-  before each pulse is 2.4 times ours.
+- **Found.** |h̃| within 4.8%, the halvings within 1.1%, the cooling under the train within 2.9%. Explained: their
+  level before each pulse, 0.219 against our 0.090, is ours with the zero-frequency term counted twice, 0.216
+  (`doubled_dc`; VALIDATION.md, "The DC term counted twice").
 
 ### Panais et al., Nanoscale 16, 12071 (2024), [doi 10.1039/d4nr01060d](https://doi.org/10.1039/d4nr01060d)
 
@@ -3024,8 +3025,9 @@ sapphire and on membranes under an 80 MHz pulse train.
     0.1411 and 50 nm 0.2068, 0.1033, 0.0642 at 1.0, 2.0, 2.9 ns.
 - **Measured (context).** ΔT three times higher on 15 nm at 2.7 ns; their model's level before the next pulse about
   50% above the measured one, put down to the air.
-- **Found.** One pulse within 1.9% of Fig. 3a, Q_max within Fig. 3c's rounding, ΔT' under the train 4% below Fig. 3b.
-  Open: their level before each pulse, 0.50 against our 0.295 (as in Panais 2023).
+- **Found.** One pulse within 1.9% of Fig. 3a, Q_max within Fig. 3c's rounding, ΔT' under the train 4% below Fig. 3b
+  (not explained). Explained: their level before each pulse, 0.50 against our 0.295, is ours with the zero-frequency
+  term counted twice, 0.491 (as in Panais 2023).
 
 ### Park et al., J. Phys. Chem. C 116, 26335 (2012), [doi 10.1021/jp308130d](https://doi.org/10.1021/jp308130d)
 

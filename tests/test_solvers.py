@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from phofo_sim import SimulationWarning
+from phofo_sim import InaccurateFactorizationWarning, SimulationWarning
 from phofo_sim.linalg import accelerate, direct, eigen, operators, pardiso
 
 needs_mkl = pytest.mark.skipif(not pardiso.mkl_available(), reason="MKL is not installed")
@@ -519,6 +519,22 @@ def test_the_memory_held_is_what_the_process_holds_now():
     assert during > before + 0.3 and environment.process_memory_gb() < during - 0.3
 
 
+def test_only_an_error_beyond_rounding_is_reported_as_an_inaccurate_factorization(recwarn):
+    """A soft beam (the fourth difference: |A| |x| is far above |b|) leaves |A x - b| / |b| above the tolerance by
+    rounding alone: no warning. The factor of a matrix off by 1e-10 in each entry does warn, with the same tolerance."""
+    second = sp.diags([1.0, -2.0, 1.0], [-1, 0, 1], shape=(3000, 3000), format="csr")
+    beam = sp.csr_matrix(second @ second).astype(complex)
+    free = np.arange(3000)
+    lu = direct.factorize(beam, "complex_symmetric", backend="scipy")
+    assert lu.info["solve_residual"] > direct.checks.SOLVE_RESIDUAL_TOLERANCE
+    assert lu.info["backward_error"] < direct.checks.BACKWARD_ERROR_TOLERANCE and not recwarn.list
+
+    noise = np.random.default_rng(0).standard_normal(beam.nnz)
+    other = sp.csr_matrix((beam.data * (1 + 1e-10 * noise), beam.indices, beam.indptr), beam.shape)
+    with pytest.warns(InaccurateFactorizationWarning, match="more than rounding"):
+        direct.factorize(other, "general", free, backend="scipy", matvec=lambda x: beam @ x)
+
+
 # ------------------------------------------------------------------------------------------------- eigensolver
 
 
@@ -539,6 +555,24 @@ def test_eigensolver_finds_the_modes_closest_to_the_shift_with_its_krylov_space(
     assert eigen.krylov_gb(6, 9_300_000) == pytest.approx(6.55, abs=0.01)  # the Chen 2026 cavity
     info = eigen.solve(a, m, shift=50.2, n_modes=11).info
     assert info["krylov_vectors"] == 42 and info["krylov_gb"] == 46 * 100 * 16e-9
+
+
+def test_a_mode_above_the_residual_limit_gets_one_more_solve_and_a_wrong_one_stays_flagged():
+    """1e-9 of a shape 1e9 times stiffer lifts the residual of a good mode above the limit: one product with T
+    removes it. The mode below the limit is not touched, and a vector that is no mode stays above it."""
+    eigenvalues = np.array([1.0, 3.0, 5.0, 7.0, 1e9])
+    a, m = diagonal_problem(eigenvalues)
+    vectors = np.eye(5, 3, dtype=complex)
+    vectors[4, 1] = 1e-9  # a good mode, λ = 3
+    vectors[3, 2] = 1.0  # no mode: λ = 5 and 7 mixed
+    before = vectors.copy()
+    found, free = eigenvalues[:3], np.arange(5)
+    residuals = eigen.eigen_residuals(a, m, free, vectors, found)
+    assert (residuals > eigen.RESIDUAL_LIMIT).tolist() == [False, True, True]
+    shifted = eigenvalues - 1.1
+    changed = eigen._refine(a, m, free, vectors, found, residuals, 0.0, lambda x: m @ x, lambda b: b / shifted)
+    assert changed == 2 and residuals[1] < 1e-8 and residuals[2] > eigen.RESIDUAL_LIMIT
+    assert np.array_equal(vectors[:, 0], before[:, 0])
 
 
 def test_search_radius_finds_every_mode_inside_it():

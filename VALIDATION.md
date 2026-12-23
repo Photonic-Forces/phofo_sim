@@ -171,6 +171,7 @@ number can be rerun.
     - [Review of the heat-in-time and nanoparticle code](validation/record/solvers-forms-and-code-review.md#review-of-the-heat-in-time-and-nanoparticle-code)
     - [Review of the code merged from 15 to 18 December](validation/record/solvers-forms-and-code-review.md#review-of-the-code-merged-from-15-to-18-december)
     - [Review of the package code merged on 21 December](validation/record/solvers-forms-and-code-review.md#review-of-the-package-code-merged-on-21-december)
+    - [Solver warnings that were rounding](validation/record/solvers-forms-and-code-review.md#solver-warnings-that-were-rounding)
   - [Checks before merging, 26 November 2026](validation/record/solvers-forms-and-code-review.md#checks-before-merging-26-november-2026)
 - [Inverse design](validation/record/inverse-design.md)
   - [The pixel model and its gradients](validation/record/inverse-design.md#the-pixel-model-and-its-gradients)

@@ -72,7 +72,7 @@ mode. :func:`mechanics.release <phofo_sim.mechanics.release>` relaxes the film s
 it around: a 2D structure on pixels (:class:`~phofo_sim.design.PixelModel`), optimized with
 :class:`~phofo_sim.design.MMA` for a functional of one of its modes, with the derivatives from an adjoint and the
 fabrication rules as constraints. The equations themselves, in the order of a simulation, are on the page
-:doc:`Explaining FEM </equations>`.""",
+:doc:`FEM basics </equations>`.""",
         ["optics", "mechanics", "optomechanics", "thermal", "bloch", "driven", "modal", "design"],
     ),
     (

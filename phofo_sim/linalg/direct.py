@@ -47,7 +47,8 @@
    back, and neither is running out of memory while factorizing (PardisoMemoryError, AccelerateMemoryError): the
    other backends would need more memory, not less (on a cavity of 9.3M unknowns a second solver, tried after
    PARDISO had run out, ran another 4 minutes and failed too).
-3. **Solve residual after factorizing.** One random right-hand side, checked with the full matrix.
+3. **Solve residual after factorizing.** One random right-hand side, checked with the full matrix. A residual that is
+   only the rounding of A x (its backward error is at round-off, linalg/checks.py) is not reported as inaccurate.
 
 Everything measured is in ``factorization.info``.
 """
@@ -114,8 +115,8 @@ class Factorization:
         ``solve_function(b)`` returns A⁻¹ b on the free DOF.
     info : dict
         What was measured, kept as the attribute ``info``. Of a factorization from `factorize` it holds: backend,
-        symmetry and PARDISO matrix type used, symmetry_error, solve_residual, perturbed_pivots, factor_gb,
-        seconds, and fallback_reason if the preferred path was not taken; positive_eigenvalues and
+        symmetry and PARDISO matrix type used, symmetry_error, solve_residual, backward_error, perturbed_pivots,
+        factor_gb, seconds, and fallback_reason if the preferred path was not taken; positive_eigenvalues and
         negative_eigenvalues for symmetry ``"real_symmetric"`` with MKL PARDISO or cuDSS (None otherwise).
     close_function : callable, optional
         Frees the memory of the factorization; ``close()`` calls it.
@@ -205,7 +206,7 @@ def factorize(
     SimulationWarning
         If the matrix is not as symmetric as declared (the general solver is then used); if ``backend="auto"`` or
         ``"cudss"`` had to fall back to a slower solver; or if the solve residual of the factorization is above
-        ``checks.SOLVE_RESIDUAL_TOLERANCE``.
+        ``checks.SOLVE_RESIDUAL_TOLERANCE`` and its backward error above ``checks.BACKWARD_ERROR_TOLERANCE``.
     """
     checks.check_symmetry_kind(symmetry)
     started = time.perf_counter()
@@ -246,7 +247,7 @@ def factorize(
     failures = []
     scipy_matrix = None
     factorization = None
-    residual = None
+    residual = backward_error = None
     for name in candidates:
         if matrix is None:  # dropped for PARDISO, which did not factorize it
             matrix = make()
@@ -281,7 +282,7 @@ def factorize(
             continue
         # One test solve. A factorization that returns NaN or infinity is of no use, whatever the backend. Without
         # pivoting (sparsecholesky) it can also be inaccurate: the next backend is taken then too.
-        residual = checks.solve_residual(matvec, factorization.solve, size)
+        residual, backward_error = checks.solve_errors(matvec, factorization.solve, size)
         if not np.isfinite(residual):
             failures.append(f"{name}: its test solve is not finite ({residual})")
         elif name == "sparsecholesky" and falls_back and residual > checks.SOLVE_RESIDUAL_TOLERANCE:
@@ -289,7 +290,7 @@ def factorize(
         else:
             break
         factorization.close()
-        factorization, residual = None, None
+        factorization, residual, backward_error = None, None, None
     if factorization is None:
         raise RuntimeError("No direct solver could factorize the matrix:\n  " + "\n  ".join(failures))
     if failures and falls_back:
@@ -303,11 +304,12 @@ def factorize(
     factorization.info = {**info, **factorization.info, "seconds": time.perf_counter() - started}
 
     # 3. Does solving with the factorization give back the right-hand side? (The test solve of the loop above.)
-    factorization.info["solve_residual"] = residual
-    if residual > checks.SOLVE_RESIDUAL_TOLERANCE:
+    factorization.info.update(solve_residual=residual, backward_error=backward_error)
+    if residual > checks.SOLVE_RESIDUAL_TOLERANCE and backward_error > checks.BACKWARD_ERROR_TOLERANCE:
         message = (
             f"The direct solver is inaccurate: |Ax - b| / |b| = {residual:.1e} "
-            f"(expected below {checks.SOLVE_RESIDUAL_TOLERANCE:.0e}). "
+            f"(expected below {checks.SOLVE_RESIDUAL_TOLERANCE:.0e}), and more than rounding: its backward error is "
+            f"{backward_error:.1e}. "
             f"Perturbed pivots: {factorization.info.get('perturbed_pivots', 'unknown')}. "
             f"Eigenvalues may still converge, but check their residuals."
         )

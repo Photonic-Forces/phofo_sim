@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import dataclasses
 import gc
+import warnings
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -87,11 +88,14 @@ def materials() -> dict[str, Material]:
     from ..materials import AIR_THERMAL, FusedSilica, Gold, Material, Silicon
 
     source = "Zograf et al., Nano Lett. 17, 2945 (2017), Methods"
+    with warnings.catch_warnings():  # dn/dT is extrapolated at 632.8 nm, and nothing here uses it
+        warnings.filterwarnings("ignore", message="Silicon's dn/dT")
+        silicon = Silicon(wavelength=WAVELENGTH, permittivity=SILICON)
     air = dataclasses.replace(
         AIR_THERMAL, conductivity=AIR_K, name="zograf2017", source=f"k: {source}; ρ, c_p: {AIR_THERMAL.source}"
     )
     return {
-        "silicon": Silicon(wavelength=WAVELENGTH, permittivity=SILICON).cite("permittivity", source),
+        "silicon": silicon.cite("permittivity", source),
         "gold": Gold(WAVELENGTH, permittivity=GOLD).cite("permittivity", source),
         "glass": FusedSilica(WAVELENGTH, permittivity=GLASS, thermal="zograf2017").cite("permittivity", source),
         "air": Material("air", 1.0, thermal=air),

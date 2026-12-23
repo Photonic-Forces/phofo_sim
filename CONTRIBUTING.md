@@ -128,7 +128,8 @@ Afterwards, delete the folder `docs/tutorial/.git`.
 ## Pull requests
 
 Every change to `main` goes through a pull request, which needs the checks to pass and the approval of a
-maintainer. Keep a pull request to one change, and say in its description what it changes and how it was checked.
+maintainer. Keep a pull request to one coherent set of changes, and say in its description what it changes and how it
+was checked.
 
 ## Licence
 

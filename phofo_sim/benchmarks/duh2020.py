@@ -51,6 +51,7 @@ What is compared:
 from __future__ import annotations
 
 import dataclasses
+import warnings
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -308,9 +309,11 @@ def cooling(model: Model, times, along_curves: bool = True, order: int | None = 
     start = {"block": RISE}
     times = np.asarray(times, dtype=float)
     tolerance = 1e-4 if along_curves else 1e-6
-    result = thermal.transient(
-        model, source, nothing, times, initial=start, along_curves=along_curves, tolerance=tolerance, **common
-    )
+    with warnings.catch_warnings():  # α above 1500 K is extrapolated, and the heat equation does not use it
+        warnings.filterwarnings("ignore", message="The thermal curve of .* Silicon thermal expansion")
+        result = thermal.transient(
+            model, source, nothing, times, initial=start, along_curves=along_curves, tolerance=tolerance, **common
+        )
     return model.mass_factor * (result.load @ result.values), result
 
 
