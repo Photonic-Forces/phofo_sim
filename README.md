@@ -6,6 +6,11 @@ The links are absolute because PyPI shows this file too, where relative ones bre
 
 # phofo_sim: 3D finite-element simulations of nanophotonic, nanomechanical and optomechanical devices
 
+[![Documentation](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/docs.yml/badge.svg?branch=main)](https://photonic-forces.github.io/phofo_sim/)
+[![CI](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/phofo_sim)](https://pypi.org/project/phofo_sim/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25537742.svg)](https://doi.org/10.5281/zenodo.25537742)
+
 phofo_sim is an open-source Python package for simulating nanophotonic, nanomechanical and optomechanical devices. It
 solves the 3D equations by the finite-element method, using the [NGSolve](https://ngsolve.org) finite-element library and
 its mesher [Netgen](https://github.com/NGSolve/netgen). It was originally developed in the
@@ -170,8 +175,6 @@ repository and sending pull requests, or by reporting bugs on the issues page. H
 environment and run the tests is in [CONTRIBUTING.md](https://github.com/Photonic-Forces/phofo_sim/blob/main/CONTRIBUTING.md).
 
 ## Citing
-
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25537742.svg)](https://doi.org/10.5281/zenodo.25537742)
 
 If you use phofo_sim in published work, please cite the version you used: [CITATION.cff](https://github.com/Photonic-Forces/phofo_sim/blob/main/CITATION.cff) has the
 details, and each release has its own DOI on Zenodo. Please also cite NGSolve and Netgen, which do the
