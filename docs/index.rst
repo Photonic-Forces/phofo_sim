@@ -13,7 +13,7 @@ mesher `Netgen <https://github.com/NGSolve/netgen>`_. It was originally develope
 - piezoelectricity: actuators, resonators, waves and transducers.
 
 The :doc:`tutorial <tutorial>` is the manual: one notebook per skill, each a few minutes on an office computer.
-:doc:`Explaining FEM <equations>` describes what the code solves and how: the finite-element method, and each
+:doc:`FEM basics <equations>` describes what the code solves and how: the finite-element method, and each
 equation that is solved with it, for optics, mechanics and heat. :doc:`Validation <validation>` shows how
 the results are checked, against exact answers, papers, earlier models and measurements, and where each check stands.
 The :doc:`reference <api/index>` describes every module, function and class.

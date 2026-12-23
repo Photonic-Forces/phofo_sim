@@ -1,5 +1,5 @@
-Explaining FEM
-==============
+FEM basics
+==========
 
 The method and the equations behind phofo_sim. Every equation here is solved with the finite-element method
 (FEM), explained first on a string and then for a device. The later sections give the equations in the order of a

@@ -22,7 +22,7 @@ Four kinds of reference, the exact ones first:
 
 **Exact answers.** The Mie resonances of a sphere, the standing waves of an elastic box, a beam under tension, a
 heated bar. They have no geometry to reconstruct and no material to guess, so they test the equations and the code
-alone (:doc:`Explaining FEM <equations>`). The error falls as the mesh is refined, for the elastic box from 1.6e-5
+alone (:doc:`FEM basics <equations>`). The error falls as the mesh is refined, for the elastic box from 1.6e-5
 at the coarse level to 1.1e-7 at the fine one, and most of these cases agree to 1e-3 or better.
 
 **The same problem in other code.** The group's earlier NGSolve code, omc_ngs, on the same mesh, and one structure
