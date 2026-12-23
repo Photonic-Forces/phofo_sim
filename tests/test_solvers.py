@@ -557,6 +557,24 @@ def test_eigensolver_finds_the_modes_closest_to_the_shift_with_its_krylov_space(
     assert info["krylov_vectors"] == 42 and info["krylov_gb"] == 46 * 100 * 16e-9
 
 
+def test_a_mode_above_the_residual_limit_gets_one_more_solve_and_a_wrong_one_stays_flagged():
+    """1e-9 of a shape 1e9 times stiffer lifts the residual of a good mode above the limit: one product with T
+    removes it. The mode below the limit is not touched, and a vector that is no mode stays above it."""
+    eigenvalues = np.array([1.0, 3.0, 5.0, 7.0, 1e9])
+    a, m = diagonal_problem(eigenvalues)
+    vectors = np.eye(5, 3, dtype=complex)
+    vectors[4, 1] = 1e-9  # a good mode, λ = 3
+    vectors[3, 2] = 1.0  # no mode: λ = 5 and 7 mixed
+    before = vectors.copy()
+    found, free = eigenvalues[:3], np.arange(5)
+    residuals = eigen.eigen_residuals(a, m, free, vectors, found)
+    assert (residuals > eigen.RESIDUAL_LIMIT).tolist() == [False, True, True]
+    shifted = eigenvalues - 1.1
+    changed = eigen._refine(a, m, free, vectors, found, residuals, 0.0, lambda x: m @ x, lambda b: b / shifted)
+    assert changed == 2 and residuals[1] < 1e-8 and residuals[2] > eigen.RESIDUAL_LIMIT
+    assert np.array_equal(vectors[:, 0], before[:, 0])
+
+
 def test_search_radius_finds_every_mode_inside_it():
     a, m = diagonal_problem(np.arange(1, 301, dtype=float))
     result = eigen.solve(a, m, shift=150.3, n_modes=3, search_radius=20.5)

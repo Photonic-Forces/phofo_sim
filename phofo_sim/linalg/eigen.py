@@ -12,6 +12,11 @@ Every mode comes back with its residual ``|A x - λ M x| / |A x|``. Above RESIDU
 the Q above all, cannot be trusted; such modes are flagged (``EigenResult.converged``), and ``EigenProblem.solve``
 warns about those among the modes it keeps (`warn_if_unconverged`).
 
+A mode far from the shift can end above the limit though ARPACK converged it: a relative error of 1e-11 in x, in the
+stiffest shapes of the mesh, is multiplied in A x by ``|A| |x| / |A x|``, up to 1e9 on a soft beam. One more product with
+T (one solve) damps those shapes, so such a mode gets one before it is judged (`_refine`): on a sliced nanobeam the
+residual of a mode at 13 times the shift's frequency went from 3e-6 to 2e-9. Its eigenvalue stays ARPACK's.
+
 A problem without a PML or losses, with no Bloch condition or one at Γ or the zone edge (phases ±1), has real A
 and M, though they are stored in complex numbers. With a real shift and ``real_arithmetic=True``, A - σM is then
 factorized as "real_symmetric" (`factorization_symmetry`): a smaller factor (about 0.65 of the memory), but slower
@@ -278,14 +283,16 @@ def solve(
             f"({reach / search_radius:.0%} of it). Modes near the edges of the window may be missing. "
             f"Use a narrower window."
         )
-    factorization.close()
-    del factorization
-    gc.collect()  # NGSolve's factorization objects can sit in reference cycles; free their memory now
-
     if progress:
         progress(f"{len(eigenvalues)} modes from {total_solves} solves; checking their residuals")
     reference = max(abs(complex(shift)), float(np.abs(eigenvalues).max()) if len(eigenvalues) else 0.0)
     residuals = eigen_residuals(a_matrix, m_matrix, free_dofs, vectors, eigenvalues, reference)
+    info["modes_refined"] = _refine(
+        a_matrix, m_matrix, free_dofs, vectors, eigenvalues, residuals, reference, apply_mass, factorization.solve
+    )
+    factorization.close()
+    del factorization
+    gc.collect()  # NGSolve's factorization objects can sit in reference cycles; free their memory now
     return EigenResult(eigenvalues, vectors, free_dofs, residuals, info)
 
 
@@ -484,6 +491,32 @@ def eigen_residuals(
         scale = max(np.linalg.norm(Ax), abs(reference) * np.linalg.norm(Mx))
         residuals.append(float(np.linalg.norm(Ax - lam * Mx) / scale))
     return np.array(residuals)
+
+
+def _refine(
+    a_matrix: BaseMatrix | sp.spmatrix,
+    m_matrix: BaseMatrix | sp.spmatrix,
+    free_dofs: np.ndarray,
+    vectors: np.ndarray,
+    eigenvalues: np.ndarray,
+    residuals: np.ndarray,
+    reference: float,
+    apply_mass: Callable[[np.ndarray], np.ndarray],
+    solve: Callable[[np.ndarray], np.ndarray],
+) -> int:
+    """One product with T = (A - σM)⁻¹ M for each mode with a residual above RESIDUAL_LIMIT (module docstring).
+
+    `vectors` and `residuals` are changed in place, for the modes whose residual, computed anew, is smaller. The other
+    modes are not touched: near the shift the product can only add round-off. Returns how many modes were changed."""
+    changed = 0
+    for i in np.flatnonzero(~(residuals < RESIDUAL_LIMIT)):
+        x = solve(apply_mass(vectors[:, i]))
+        x = x / np.linalg.norm(x)
+        residual = eigen_residuals(a_matrix, m_matrix, free_dofs, x[:, None], eigenvalues[i : i + 1], reference)[0]
+        if residual < residuals[i]:
+            vectors[:, i], residuals[i] = x, residual
+            changed += 1
+    return changed
 
 
 def _matrices_and_free_dofs(
