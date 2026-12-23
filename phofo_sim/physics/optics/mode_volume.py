@@ -416,13 +416,12 @@ class ModeVolume:
             If the plane does not cut the mesh outside the PML, or `polarization` is 0.
         """
         from ...mesh.measurements import _element_regions
-        from ...plotting.modes import _as_solved, _cut_points, _unfold
+        from ...plotting.modes import _cut_points, _field_at_points, _unfold
         from ...units import other_axes
 
         model, mode = self.model, self.mode
         xy, triangles, meshpoints, numbers, ends = _cut_points(model, mode, plane, points)
-        with _as_solved(model, mode):
-            field = np.asarray(mode.field(meshpoints), dtype=complex).reshape(-1, 3)
+        field = _field_at_points(model, mode, meshpoints)
         permittivity = np.asarray(self._permittivity(meshpoints), dtype=complex).reshape(-1)
         outside = ~np.isin(_element_regions(model.mesh)[numbers], sorted(self._pml))
         if unfold:

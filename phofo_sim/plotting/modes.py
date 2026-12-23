@@ -3,7 +3,6 @@ plot_modes (ModeSet.plot) and animate_modes (ModeSet.animate)."""
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -15,7 +14,7 @@ from .cuts import _default_planes, _interface_triangles, _slice_triangles, side_
 from .style import TITLE_SIZE, draw_scale_bar, inward_ticks, mesh_status
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
     from pathlib import Path
     from typing import Any
 
@@ -70,28 +69,45 @@ def field_cut(
         If the plane does not cut the part of the mesh that carries the mode (for mechanics: the solids).
     """
     xy, triangles, meshpoints, _, ends = _cut_points(model, mode, plane, points)
-    with _as_solved(model, mode):
-        field = np.asarray(mode.vector()(meshpoints)).reshape(-1, 3)
+    field = _field_at_points(model, mode, meshpoints)
     if unfold:
         xy, triangles, field = _unfold(model.structure, mode, other_axes(plane[0]), ends, xy, triangles, field)
     return xy, triangles, field
 
 
-@contextmanager
-def _as_solved(model: Model, mode: Any) -> Iterator[None]:
-    """The PML that `mode` was solved with (its physics') set on the mesh for the ``with`` block, and what was there
-    put back after it. NGSolve evaluates an H(curl) field in a PML through the PML's map, and the mesh holds the PML
-    set last: an optical mode evaluated after a mechanics solve, with only the mechanical PML set, came out 26 times
-    its peak at the corner of the air box of Chiappina 2023's cavity. Nothing is set for what has no physics (a
-    Release)."""
+def _field_at_points(model: Model, mode: Any, meshpoints: np.ndarray) -> np.ndarray:
+    """The field of `mode` as it was solved, complex (n, 3), at NGSolve's mesh points (`_meshpoints`), whichever PML
+    the mesh holds; the mesh is left as it was.
+
+    An H(curl) field is mapped to the element through the PML's stretch r -> r'(r) too: E = J^-T E0, with J = dr'/dr
+    and E0 the field mapped through the element's own shape alone. NGSolve 6.2.2608 applies J in integrals, but at a
+    point in a PML it gives 0. So an optical mode is evaluated without a PML on the mesh, which gives E0, and J^-T is
+    applied here. A displacement (H1) has no such map, and a Release has no physics: their fields are as they are.
+
+    J is taken a hundredth of the way from the point to its element's centre. It jumps where the PML starts, and a
+    point on that face can be on the wrong side of it: on a plane it counts as outside, and a curved face of the mesh
+    crosses the cylinder it stands for. The normal component would then be |1 + strength| times too large there.
+    Inside the PML J varies slowly: on the three-hole beam the shift moves it by 0.05% (median)."""
     from ..physics.problem import pml_set
 
-    physics = getattr(mode, "physics", None)
-    if physics is None:
-        yield
-        return
-    with pml_set(model.mesh, model.pml(physics)):
-        yield
+    if getattr(mode, "physics", None) != "optics":
+        return np.asarray(mode.vector()(meshpoints)).reshape(-1, 3)
+    pml = model.pml("optics") or {}
+    with pml_set(model.mesh, None):
+        field = np.asarray(mode.vector()(meshpoints), dtype=complex).reshape(-1, 3)
+        regions = _element_regions(model.mesh)[meshpoints["nr"]]
+        vertex_count = np.where(element_geometry(model.mesh)["prism"][meshpoints["nr"]], 6, 4)
+        for region, stretch in pml.items():
+            for count, (vertices, _) in _REFERENCE_ELEMENTS.items():
+                here = np.flatnonzero((regions == region) & (vertex_count == count))
+                if not len(here):
+                    continue
+                inside = meshpoints[here]
+                for name, centre in zip("xyz", np.mean(vertices, axis=0)):
+                    inside[name] += 0.01 * (centre - inside[name])
+                inverse = np.asarray(stretch.JacInv_CF(inside), dtype=complex).reshape(-1, 3, 3)
+                field[here] = np.einsum("nji,nj->ni", inverse, field[here])
+    return field
 
 
 def _cut_points(
@@ -163,10 +179,13 @@ def _meshpoints(
     two elements is evaluated at the same place in both."""
     from ngsolve import specialcf
 
+    from ..physics.problem import pml_set
+
     meshpoints = np.repeat(mesh(*np.reshape(point, (3, 1))), len(numbers))
     meshpoints["x"], meshpoints["y"], meshpoints["z"] = reference.T
     meshpoints["nr"] = numbers
-    jacobian = np.asarray(specialcf.JacobianMatrix(3)(meshpoints), dtype=complex).reshape(-1, 3, 3)
+    with pml_set(mesh, None):  # with a PML set, NGSolve 6.2.2608 gives 0 in it
+        jacobian = np.asarray(specialcf.JacobianMatrix(3)(meshpoints), dtype=complex).reshape(-1, 3, 3)
     scale = np.prod(np.linalg.norm(jacobian, axis=1), axis=1)  # |det J| at most this; equal for orthogonal columns
     singular = ~(np.abs(np.linalg.det(jacobian)) > 1e-6 * scale)  # NaN included
     if singular.any():

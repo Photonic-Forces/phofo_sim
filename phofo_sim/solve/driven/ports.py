@@ -679,7 +679,9 @@ class PortModes:
             slab, result, i = found.solve if k > 0 else _guided(model, port, self.symmetry, self.order, k, frequency)
             on_slab = grid_function(slab.space, _normalized(slab, result)[:, i], result.free_dofs)
             on_model = GridFunction(problem.space)
-            with TaskManager():
+            # Without the PML's map: with it, NGSolve 6.2.2608 evaluates an H(curl) field in a PML as 0, and the copy
+            # lost the part of the mode in the PML. Both are on the same mesh, so the copy is then exact.
+            with pml_set(model.mesh, None), TaskManager():
                 on_model.Set(on_slab, definedon=model.mesh.Materials("|".join(slab_regions(model, port))))
             vector = on_model.vec.FV().NumPy()[free].copy()
             power = abs(np.imag(vector.conj() @ commutator(apply, chi, vector)))

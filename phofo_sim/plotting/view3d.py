@@ -41,8 +41,8 @@ from .modes import (
     FIELD_QUANTITIES,
     _allowed,
     _animation_path,
-    _as_solved,
     _drawn_phase,
+    _field_at_points,
     _meshpoints,
     write_gif,
 )
@@ -136,9 +136,8 @@ def _field_at(
     corners: NDArray[np.integer],
 ) -> np.ndarray:
     """The field of a mode (complex, (n, 3)) at corner `corners[i]` of element `elements[i]`, evaluated inside
-    that element, with the PML it was solved with (as plotting.field_cut does)."""
-    with _as_solved(model, mode):
-        return _evaluated_at(model, mode.vector(), coordinates, nodes, elements, corners).reshape(-1, 3)
+    that element, in a PML too (as plotting.field_cut does)."""
+    return _field_at_points(model, mode, _corner_points(model, coordinates, nodes, elements, corners))
 
 
 def _averaged_at(
@@ -176,13 +175,23 @@ def _evaluated_at(
     corners: NDArray[np.integer],
 ) -> np.ndarray:
     """A coefficient function at corner `corners[i]` of element `elements[i]`, evaluated inside that element."""
+    return np.asarray(function(_corner_points(model, coordinates, nodes, elements, corners)))
+
+
+def _corner_points(
+    model: Model,
+    coordinates: NDArray[np.floating],
+    nodes: NDArray[np.integer],
+    elements: NDArray[np.integer],
+    corners: NDArray[np.integer],
+) -> np.ndarray:
+    """NGSolve's mesh points at corner `corners[i]` of element `elements[i]`, inside that element."""
     count = (nodes[elements] >= 0).sum(axis=1)
     reference = np.empty((len(elements), 3))
     for vertices_of, (vertices, _) in _REFERENCE_ELEMENTS.items():
         chosen = count == vertices_of
         reference[chosen] = np.array(vertices, float)[corners[chosen]]
-    meshpoints = _meshpoints(model.mesh, coordinates[nodes[elements[0], 0]], reference, elements, count)
-    return np.asarray(function(meshpoints))
+    return _meshpoints(model.mesh, coordinates[nodes[elements[0], 0]], reference, elements, count)
 
 
 def _mirrored_axes(structure: Structure, coordinates: NDArray[np.floating]) -> tuple[list[int], float]:

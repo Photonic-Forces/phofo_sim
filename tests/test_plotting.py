@@ -40,8 +40,8 @@ def test_an_optical_component_turns_in_a_cut_that_stays_where_it_is_and_has_its_
     three_hole_leaky, three_hole_beam
 ):
     """The cut stays where it is and the field turns in it (Q is 30: the wave travels). The mesh holds the PML set
-    last: after a mechanics solve, the mechanical one (no PML in the air). NGSolve evaluates an H(curl) field in a PML
-    through the PML's map, so a mode is cut with the PML it was solved with, and the mesh is left as it was."""
+    last: after a mechanics solve, the mechanical one (no PML in the air). The cut is the same whichever that is, and
+    the mesh is left as it was."""
     cut = _cuts(three_hole_leaky, 2, "Ey", whole_cycle=True)[0]
     assert cut.motion is None and cut.shift is None
     assert np.abs(cut.turning.imag).max() > 0.05  # Q is 30: the wave travels
@@ -62,6 +62,41 @@ def test_an_optical_component_turns_in_a_cut_that_stays_where_it_is_and_has_its_
         _, _, cut = field_cut(model, mode, ("z", 0.05), points=60)
         assert sorted(current_pml(model.mesh)) == sorted(model.pml("mechanics"))
     assert np.allclose(cut, solved, rtol=0, atol=1e-9 * np.abs(solved).max())
+
+
+def test_an_optical_mode_is_cut_in_the_pml_as_it_was_solved(three_hole_leaky, three_hole_beam):
+    """With the PML set, NGSolve 6.2.2608 evaluates an H(curl) field in it as 0 at a point, but integrates it right.
+    So a cut must go on across the start of the PML, in every component (the PML's stretch is 1 there), on its flat
+    face and on its cylinder; and in the PML the field must be NGSolve's own mean over each element."""
+    from ngsolve import CF, Integrate
+
+    from phofo_sim.mesh.measurements import _element_regions, element_geometry
+    from phofo_sim.physics.problem import pml_set
+    from phofo_sim.plotting import field_cut
+    from phofo_sim.plotting.modes import _cut_points, _field_at_points, _meshpoints
+
+    model, _ = three_hole_beam
+    mode, pml = three_hole_leaky[0], model.pml("optics")
+    regions = _element_regions(model.mesh)
+    for plane in (("z", 0.05), ("x", 0.1)):
+        xy, _, field = field_cut(model, mode, plane, points=60, unfold=False)
+        there = regions[_cut_points(model, mode, plane, 60)[3]]
+        sides = {}  # the points where the PML starts, in one material: {(x, y, solid): [E outside, E in the PML]}
+        for point, region, value in zip(np.round(xy, 6), there, field):
+            sides.setdefault((*point, region.startswith("si")), [None, None])[int(region in pml)] = value
+        outside, inside = map(np.array, zip(*(p for p in sides.values() if p[0] is not None and p[1] is not None)))
+        assert len(inside) > 10
+        assert np.linalg.norm(inside - outside) < 0.1 * np.linalg.norm(outside), plane
+
+    prisms = np.flatnonzero(np.isin(regions, list(pml)) & element_geometry(model.mesh)["prism"])
+    centres = np.tile([1 / 3, 1 / 3, 1 / 2], (len(prisms), 1))
+    at_centre = _field_at_points(
+        model, mode, _meshpoints(model.mesh, np.array([0.1, 0.1, 0.05]), centres, prisms, np.full(len(prisms), 6))
+    )
+    with pml_set(model.mesh, pml):
+        means = np.array([Integrate(mode.vector()[c], model.mesh, element_wise=True).NumPy()[prisms] for c in range(3)])
+        means = (means / Integrate(CF(1 + 0j), model.mesh, element_wise=True).NumPy()[prisms]).T
+    assert np.linalg.norm(at_centre - means) < 0.1 * np.linalg.norm(means)  # one point for the mean: 5% here
 
 
 def test_animate_writes_the_cuts_moving_through_a_cycle_in_panels_that_hold_still(three_hole_beam, tmp_path):
