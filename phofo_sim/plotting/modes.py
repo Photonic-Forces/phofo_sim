@@ -411,7 +411,8 @@ def _mode_figure(
         figsize, ratios = (10, sum(heights) + 1.0), dict(height_ratios=heights)
     else:
         widths = [4.5 / aspect + 1.2 for aspect in aspects]
-        figsize, ratios = (min(sum(widths), 14), 5.2 * len(selected) + 1.0), dict(width_ratios=widths)
+        # at least 6.5 inches, room for the title of a narrow cut: without it the layout leaves the panel no width
+        figsize, ratios = (min(max(sum(widths), 6.5), 14), 5.2 * len(selected) + 1.0), dict(width_ratios=widths)
     figure, axes = plt.subplots(rows, columns, figsize=figsize, squeeze=False, gridspec_kw=ratios, layout="constrained")
     if close:
         plt.close(figure)
