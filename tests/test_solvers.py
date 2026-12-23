@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from phofo_sim import SimulationWarning
+from phofo_sim import InaccurateFactorizationWarning, SimulationWarning
 from phofo_sim.linalg import accelerate, direct, eigen, operators, pardiso
 
 needs_mkl = pytest.mark.skipif(not pardiso.mkl_available(), reason="MKL is not installed")
@@ -517,6 +517,22 @@ def test_the_memory_held_is_what_the_process_holds_now():
     during = environment.process_memory_gb()
     block.close()
     assert during > before + 0.3 and environment.process_memory_gb() < during - 0.3
+
+
+def test_only_an_error_beyond_rounding_is_reported_as_an_inaccurate_factorization(recwarn):
+    """A soft beam (the fourth difference: |A| |x| is far above |b|) leaves |A x - b| / |b| above the tolerance by
+    rounding alone: no warning. The factor of a matrix off by 1e-10 in each entry does warn, with the same tolerance."""
+    second = sp.diags([1.0, -2.0, 1.0], [-1, 0, 1], shape=(3000, 3000), format="csr")
+    beam = sp.csr_matrix(second @ second).astype(complex)
+    free = np.arange(3000)
+    lu = direct.factorize(beam, "complex_symmetric", backend="scipy")
+    assert lu.info["solve_residual"] > direct.checks.SOLVE_RESIDUAL_TOLERANCE
+    assert lu.info["backward_error"] < direct.checks.BACKWARD_ERROR_TOLERANCE and not recwarn.list
+
+    noise = np.random.default_rng(0).standard_normal(beam.nnz)
+    other = sp.csr_matrix((beam.data * (1 + 1e-10 * noise), beam.indices, beam.indptr), beam.shape)
+    with pytest.warns(InaccurateFactorizationWarning, match="more than rounding"):
+        direct.factorize(other, "general", free, backend="scipy", matvec=lambda x: beam @ x)
 
 
 # ------------------------------------------------------------------------------------------------- eigensolver

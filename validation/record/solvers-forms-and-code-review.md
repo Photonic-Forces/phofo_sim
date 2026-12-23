@@ -587,6 +587,23 @@ thousand unknowns, +1.1e-3 at 188 thousand.
 on the CPU (2.0e-12 in λ, 8.4e-13 in the gradients). They showed that the speed-ups recorded on 15 December were too
 high ([cuDSS as the direct solver](#cudss-as-the-direct-solver)).
 
+### Solver warnings that were rounding
+
+**22 December 2026.** Office desktop, smoke. Example notebooks 6, 12 and `sliced_nanobeam` showed 28 warnings of an
+inaccurate direct solver (|Ax - b| / |b| of 1e-8 to 1.5e-7). All are on soft
+beams shifted near 1 MHz, where |A| |x| is up to 7e9 times |b|: the rounding of A x alone exceeds 1e-8.
+
+- **The factorization** is now judged by its backward error too, |Ax - b| / (|A| |x| + |b|), with |A| from a random
+  vector (`checks.solve_errors`), and is reported above 1e-13. La Gala's beam on a 1 µm notch, 300 nm wide, 43,873
+  unknowns, shift 1 MHz:
+
+  | factorized | residual | backward error |
+  | --- | --- | --- |
+  | A | 7.2e-8 | 4.8e-16 |
+  | A with each entry off by 1e-12 | 3.4e-4 | 2.3e-12 |
+  | by 1e-10 | 2.7e-2 | 2.3e-10 |
+  | by 1e-8 | 1.4e-1 | 2.3e-8 |
+
 ## Checks before merging, 26 November 2026
 
 **Result.** Every check passes. The two failures of the first round were in the tests, not in a number, and are fixed.

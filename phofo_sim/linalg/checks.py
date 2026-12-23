@@ -9,8 +9,13 @@ symmetric, PARDISO silently factorizes a different matrix, and nothing fails: th
    symmetric type only (linalg/pardiso.py). It is tested as complex symmetric.
 2. Before factorizing, `symmetry_error` tests the declaration with a few random vectors. This costs a few
    matrix-vector products and no extra memory.
-3. After factorizing, `solve_residual` solves A x = b for one random b and checks ``|A x - b| / |b|`` with the full
-   matrix. This catches what the random test missed, and accuracy lost to perturbed pivots.
+3. After factorizing, `solve_errors` solves A x = b for one random b and checks ``|A x - b|`` with the full matrix.
+   This catches what the random test missed, and accuracy lost to perturbed pivots.
+
+Two measures of ``|A x - b|``. Relative to ``|b|`` it is the residual. Where A x is a small difference of large terms (a
+soft beam shifted near its lowest modes: ``|A| |x|`` is 1e9 times ``|b|``) the rounding of A x alone puts it above 1e-8,
+however good the factorization. Relative to ``|A| |x| + |b|``, the size of those terms, it is the backward error: how
+far the matrix that was solved is from A. The factorization is called inaccurate when both are above their tolerance.
 
 Why "complex symmetric" and not Hermitian: NGSolve's BilinearForm does not conjugate the test function, so the
 matrix is symmetric when the form is symmetric in u and v. A PML makes the coefficients complex but keeps that
@@ -37,7 +42,11 @@ SYMMETRY_TOLERANCE = 1e-10
 """Largest relative asymmetry accepted for a symmetric declaration. Assembly round-off is about 1e-14."""
 
 SOLVE_RESIDUAL_TOLERANCE = 1e-8
-"""Above this relative residual of A x = b the factorization is reported as inaccurate."""
+"""Above this relative residual of A x = b, and BACKWARD_ERROR_TOLERANCE, the factorization is reported as inaccurate."""
+
+BACKWARD_ERROR_TOLERANCE = 1e-13
+"""Largest backward error put down to rounding. Measured on a sliced nanobeam (44,000-52,000 unknowns): 5e-16 for a
+good factorization, whatever its residual, and 2e-12 when the factorized matrix is off by 1e-12."""
 
 
 def check_symmetry_kind(symmetry: str) -> None:
@@ -111,12 +120,13 @@ def symmetry_error(
     return worst
 
 
-def solve_residual(
+def solve_errors(
     matvec: Callable[[np.ndarray], np.ndarray], solve: Callable[[np.ndarray], np.ndarray], size: int, seed: int = 1
-) -> float:
-    """The residual ``|A x - b| / |b|`` for x = solve(b) and one random complex b.
+) -> tuple[float, float]:
+    """The residual and the backward error of x = solve(b), for one random complex b.
 
-    Uses the full matrix A through `matvec`.
+    Uses the full matrix A through `matvec`. ``|A|`` is estimated as ``|A b| / |b|``, which is at most the 2-norm of A,
+    so the backward error is not underestimated.
 
     Parameters
     ----------
@@ -131,10 +141,14 @@ def solve_residual(
 
     Returns
     -------
-    float
-        The relative residual.
+    residual : float
+        ``|A x - b| / |b|``.
+    backward_error : float
+        ``|A x - b| / (|A| |x| + |b|)``.
     """
     rng = np.random.default_rng(seed)
     rhs = rng.standard_normal(size) + 1j * rng.standard_normal(size)
     solution = solve(rhs)
-    return float(np.linalg.norm(matvec(solution) - rhs) / np.linalg.norm(rhs))
+    error, scale = np.linalg.norm(matvec(solution) - rhs), np.linalg.norm(rhs)
+    matrix_norm = np.linalg.norm(matvec(rhs)) / scale
+    return float(error / scale), float(error / (matrix_norm * np.linalg.norm(solution) + scale))
