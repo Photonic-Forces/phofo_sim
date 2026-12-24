@@ -63,7 +63,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-from ...materials.base import expansion_tensor
+from ...materials.expansion import expansion_tensor
 from .forms import ENGINEERING_SHEAR
 
 if TYPE_CHECKING:
@@ -110,19 +110,19 @@ def _silicon(source: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
 
 
 def _sapphire(cut: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.oxide import sapphire_expansion
+    from ...materials.sapphire import sapphire_expansion
 
     return sapphire_expansion(cut)
 
 
 def _silica(glass: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.oxide import silica_expansion
+    from ...materials.silica import silica_expansion
 
     return silica_expansion(glass)
 
 
 def _metal(name: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.metals import metal_expansion
+    from ...materials.electrode_metals import metal_expansion
 
     return metal_expansion(name)
 

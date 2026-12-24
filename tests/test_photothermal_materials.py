@@ -1,4 +1,4 @@
-"""The materials of the photothermal cases (materials/photothermal.py, optical_data.py) and silicon in the visible.
+"""The materials of the photothermal cases (materials/dispersive.py, optical_data.py) and silicon in the visible.
 
 Each dispersion against numbers its own source (or a data sheet of the same material) prints, and the papers' values
 against the classes: BENCHMARK_DATA.md, "Materials for heat in time and nanoparticles".
@@ -132,7 +132,8 @@ def test_the_reference_sets_hold_their_sources_values():
 
 
 def test_each_papers_set_is_what_the_paper_used_and_the_rest_from_the_reference():
-    from phofo_sim.materials.photothermal import _GOLD_REFERENCE, _paper
+    from phofo_sim.materials.dispersive import paper_set
+    from phofo_sim.materials.gold import _GOLD_REFERENCE
 
     baffou = Gold(thermal="baffou2011")
     assert baffou.volumetric_heat_capacity == pytest.approx(19320.0 * 129.0)
@@ -147,8 +148,8 @@ def test_each_papers_set_is_what_the_paper_used_and_the_rest_from_the_reference(
         Gold(thermal="nobody2000")
     # a paper's set gives ρ c_p, or c_p and the density
     with pytest.raises(ValueError, match="ρ c_p alone"):
-        _paper("both", "nobody", _GOLD_REFERENCE, volumetric=2.5e6, density=19300.0)
-    given = _paper("only", "nobody", _GOLD_REFERENCE, volumetric=2.5e6)
+        paper_set("both", "nobody", _GOLD_REFERENCE, volumetric=2.5e6, density=19300.0)
+    given = paper_set("only", "nobody", _GOLD_REFERENCE, volumetric=2.5e6)
     assert given.density == 19320.0 and given.density * given.heat_capacity == pytest.approx(2.5e6)
     assert given.conductivity == 317.0 and "k from the reference set" in given.source
 

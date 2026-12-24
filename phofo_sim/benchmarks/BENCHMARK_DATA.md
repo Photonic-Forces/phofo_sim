@@ -694,7 +694,7 @@ or of Liu & Asheghi, Appl. Phys. Lett. 84, 3819 (2004), [doi 10.1063/1.1741039](
 
 ### Materials for heat in time and nanoparticles (11 December 2026)
 
-The materials of the heat-in-time and nanoparticle cases (Part 6), as classes in `materials/photothermal.py`
+The materials of the heat-in-time and nanoparticle cases (Part 6), as classes in `materials/`, a file each
 (`Gold`, `Aluminium`, `Water`, `Glycerol`, `FusedSilica`, `Quartz`, `Sapphire`, `CalciumFluoride`,
 `SiliconNitride`), with silicon in the visible added to `Silicon` (Green 2008; Duh 2020's n(T), k(T) at 561 nm).
 Each has a **reference** thermal set (a handbook, a measurement or a manufacturer's data sheet, read at its source
@@ -845,7 +845,7 @@ Single-crystal diamond at room temperature, `materials.Diamond` (for [Burek
 
 ### Piezoelectric and electro-optic constants (15 December 2026)
 
-For `materials.GaAs`, `GaP`, `AluminiumNitride` and `LithiumNiobate` (materials/piezoelectric.py) and the benchmarks of
+For `materials.GaAs`, `GaP`, `AluminiumNitride` and `LithiumNiobate` (a file each in materials/) and the benchmarks of
 piezoelectric coupling. Collected on 15 December 2026. Many primary texts were not open from this
 machine (Warner 1967, Kovacs 1990, Nelson & Turner 1968, Arlt & Quadflieg 1968, Berseth 1992): **[abstract]** marks a
 number read in an abstract, **[via X]** one read in a later paper's copy of the table.
@@ -5036,4 +5036,4 @@ arXiv (2004.05515).
   2021 show a ring of holes around the drum in their micrographs.
 - **Sapphire's expansion** [read NIST SCD record Z00627: White & Roberts, High Temp.-High Press. 15, 321 (1983)]:
   α along c and in the ab plane, 20 to 1000 K. The record's caution calls them mean coefficients from 293 K; the
-  values are the instantaneous α (`materials.oxide`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).
+  values are the instantaneous α (`materials.sapphire`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).

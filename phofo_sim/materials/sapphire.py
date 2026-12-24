@@ -1,31 +1,7 @@
-"""Oxides: silicon dioxide as a solid film (a thermal or deposited oxide), sapphire as a substrate.
+"""Sapphire (single-crystal α-Al2O3): its light and heat, as an elastic crystal, and its expansion.
 
->>> from phofo_sim.materials import thermal_oxide
->>> oxide = thermal_oxide()                       # E, ν, ρ of fused silica; α(T) of a glass quenched from 1300 K
+>>> sapphire = Sapphire(wavelength=0.532)         # its index and thermal constants
 >>> substrate = sapphire_crystal()                # Wachtman's elastic constants, c along z
-
-Amorphous SiO2 expands little and not the same from one glass to another: TPRC's recommended values depend on the
-glass's water content and on the temperature it was quenched from (its fictive temperature), and below 200 K the
-measurements spread by 2e-5 to 6e-5 in ΔL/L (NBS Monograph 29: "variable from sample to sample"). Against
-silicon's contraction that is small: a thermal oxide grown at 950 °C and cooled to 3 K contracts about 3.5e-3
-less than the silicon under it, which the choice of glass changes by a few %.
-
-The glasses (`silica_expansion`), from TPRC vol. 13, Touloukian, Kirby, Taylor & Lee, "Thermal Expansion:
-Nonmetallic Solids" (1977), Fig. and Table No. 76R, ΔL/L₂₉₃ "accurate to within ±3%", their fits
-(cubic in T, in %, shifted to 0 at 293 K) in two ranges:
-
-* ``"type II, 1300 K"`` (default): flame-fused, quenched from 1300 K, 80-1250 K: the glass
-  nearest a thermal oxide grown near 1223 K;
-* ``"type II, 1900 K"``: the same glass quenched from 1900 K, 80-1250 K;
-* ``"SRM 739"``: NBS's reference fused silica (type I, quenched from 1400 K; Hahn & Kirby 1972), 80-1000 K.
-
-Below 80 K none has recommended values: each is continued with the shape of Gibbons, J. Phys. Chem. Solids 11, 246
-(1959) (TPRC Data Table 76, curve 36: Amersil vitreous silica, 5-300 K), ΔL/L(T) − ΔL/L(80 K) added to the glass's
-value at 80 K (+5.7e-5 from 80 to 5 K).
-
-The elastic constants are those of fused silica, Corning HPFS 7980: E = 72.7 GPa, ν = 0.16, ρ = 2201 kg/m³
-(Corning's data sheet, as SPI Supplies and UQG Optics reproduce it; Corning's 2025 brochure rounds E to 73 GPa). A
-thermal oxide's E differs by a few % with how it was grown.
 
 For a cooldown sapphire is a substrate, not a region (`sapphire_expansion`: White & Roberts 1983, α along and across
 c), for ``mechanics.Cooldown(substrate="sapphire")``: aluminium on sapphire contracts 3.6e-3 more from 293 K to mK.
@@ -38,7 +14,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .base import Constant, Isotropic, Material, expansion_from_strain, given_or, sampled_strain, tprc_fit
+from .base import Constant, Material, ThermalConstants
+from .dispersive import DispersiveMaterial, named_sets, paper_set
+from .optical_data import SAPPHIRE_ORDINARY
 from .tensors import proper_rotation, rotate_voigt, trigonal_voigt_matrix, uniaxial_matrix
 
 if TYPE_CHECKING:
@@ -46,91 +24,59 @@ if TYPE_CHECKING:
 
     from numpy.typing import ArrayLike, NDArray
 
-OXIDE_ELASTIC = (72.7e9, 0.16, 2201.0)
-"""E (Pa), ν and ρ (kg/m³) of fused silica, Corning HPFS 7980 (module docstring)."""
-_ELASTIC_SOURCE = "Corning HPFS 7980 fused silica data sheet (E 72.7 GPa, ν 0.16, ρ 2.201 g/cm³)"
-OXIDE_DIELECTRIC = 3.9
-"""The static relative permittivity of a thermal oxide (`OXIDE_DIELECTRIC_SOURCE`)."""
-OXIDE_DIELECTRIC_SOURCE = (
-    "thermal SiO2, low frequency: Sze & Ng, Physics of Semiconductor Devices, 3rd ed. (2007), appendix on SiO2"
+_SAPPHIRE_REFERENCE = ThermalConstants(
+    float(np.sqrt(35.1 * 33.0)),
+    779.0,
+    density=3980.0,
+    name="reference",
+    source="k: √(k∥ k⊥) of 35.1 and 33.0 W/(m K) along and across c at 300 K (Alkor and Korth data sheets; others "
+    "give 23-42); c_p: Ditmars et al., J. Res. NBS 87, 159 (1982), SRM 720, 300 K; ρ: Alkor, NIST SCD Z00625",
 )
-
-# TPRC 76R: (low range, its fit), (high range, its fit), each a cubic in T in %.
-_GLASSES = {
-    "type II, 1300 K": (
-        (80.0, 293.15, [0.011, -2.303e-4, 9.968e-7, -1.181e-9]),
-        (293.15, 1250.0, [-0.022, 8.728e-5, -3.200e-8, 2.347e-12]),
+SAPPHIRE_THERMAL_SETS = named_sets(
+    _SAPPHIRE_REFERENCE,
+    paper_set(
+        "setoura2013",
+        "Setoura et al., ACS Nano 7, 7874 (2013), Table S1: k only",
+        _SAPPHIRE_REFERENCE,
+        conductivity=42.0,
     ),
-    "type II, 1900 K": (
-        (80.0, 293.15, [0.022, -2.712e-4, 9.456e-7, -9.313e-10]),
-        (293.15, 1250.0, [-0.014, 4.028e-5, 2.733e-8, -1.541e-11]),
+    paper_set(
+        "rouxel2020",
+        "Rouxel et al., J. Phys. Chem. C 124, 15625 (2020)",
+        _SAPPHIRE_REFERENCE,
+        conductivity=25.0,
+        volumetric=3.1e6,
     ),
-    "SRM 739": (
-        (80.0, 293.15, [0.008, -1.479e-4, 5.458e-7, -4.773e-10]),
-        (293.15, 1000.0, [-0.015, 3.968e-5, 4.666e-8, -3.446e-11]),
+    paper_set(
+        "panais2023",
+        "Panais et al., J. Phys. Chem. Lett. 14, 5343 (2023): k only",
+        _SAPPHIRE_REFERENCE,
+        conductivity=25.0,
     ),
-}
-# Gibbons 1959 (TPRC Data Table 76, curve 36), ΔL/L₂₉₃ in %, 5-80 K: the shape below 80 K.
-_GIBBONS = (
-    [5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0],
-    [0.00784, 0.00771, 0.00706, 0.00628, 0.00539, 0.00456, 0.00373, 0.00289, 0.00211],
+    paper_set(
+        "barella2021",
+        'Barella et al., ACS Nano 15, 2458 (2021), p. 15 ("~20"): k only',
+        _SAPPHIRE_REFERENCE,
+        conductivity=20.0,
+    ),
 )
+"""Sapphire's thermal sets."""
 
 
-def silica_expansion(glass: str = "type II, 1300 K") -> Callable[[NDArray[np.floating]], NDArray[np.floating]]:
-    """α(T) of amorphous SiO2 in 1/K, 5 K up to the end of the glass's data (module docstring).
+class Sapphire(DispersiveMaterial):
+    """Sapphire: Malitson & Dodge's ordinary index at a wavelength; isotropic √(k∥ k⊥) for its conductivity.
 
     Parameters
     ----------
-    glass : {"type II, 1300 K", "type II, 1900 K", "SRM 739"}, default "type II, 1300 K"
-        The glass of TPRC's recommended values.
-
-    Returns
-    -------
-    callable
-        α(T) for an array of T in K (``expansion_from_strain``).
-
-    Raises
-    ------
-    ValueError
-        For another glass.
+    wavelength : float, default 0.532
+        The vacuum wavelength, in µm (0.20-5.0 µm).
+    thermal : str, ThermalConstants or None, default "reference"
+        A set of ``SAPPHIRE_THERMAL_SETS``, a ThermalConstants, or None.
+    permittivity : complex, optional
+        Give a number to replace Malitson & Dodge's.
     """
-    if glass not in _GLASSES:
-        raise ValueError(f"glass must be one of {sorted(_GLASSES)}, not {glass!r}.")
-    fits = [(low, high, tprc_fit(coefficients)) for low, high, coefficients in _GLASSES[glass]]
-    low, _, first = fits[0]
-    gibbons_T, gibbons = np.array(_GIBBONS[0][:-1]), np.array(_GIBBONS[1])
-    below = first(np.array([low]))[0] + (gibbons[:-1] - gibbons[-1]) / 100  # Gibbons' shape, joined at 80 K
-    T, strain = sampled_strain((gibbons_T, below), fits)
-    return expansion_from_strain(T, strain, f"SiO2 ({glass})")
 
-
-def thermal_oxide(
-    glass: str = "type II, 1300 K", name: str = "SiO2", dielectric: float = OXIDE_DIELECTRIC
-) -> Isotropic:
-    """Silicon dioxide as an isotropic solid with α(T): a thermal or deposited oxide film (module docstring).
-
-    Parameters
-    ----------
-    glass : str, default "type II, 1300 K"
-        The glass whose expansion it takes (`silica_expansion`).
-    name : str, default "SiO2"
-        A label.
-    dielectric : float, default 3.9
-        The static relative permittivity, for the electrostatics of piezoelectricity (`OXIDE_DIELECTRIC`).
-
-    Returns
-    -------
-    Isotropic
-        E, ν and ρ of fused silica, n = 1.444 (fused silica at 1550 nm), the dielectric constant and α(T).
-    """
-    E, nu, rho = OXIDE_ELASTIC
-    material = Isotropic(
-        f"{name} ({glass})", n=1.444, E=E, nu=nu, rho=rho, thermal_expansion=silica_expansion(glass),
-        dielectric=dielectric,
-        source=f"{_ELASTIC_SOURCE}; α(T): TPRC vol. 13 Table 76R ({glass}), below 80 K Gibbons 1959",
-    )  # fmt: skip
-    return material.cite("dielectric constant", given_or(dielectric, OXIDE_DIELECTRIC, OXIDE_DIELECTRIC_SOURCE))
+    label, dispersion, thermal_sets = "sapphire", SAPPHIRE_ORDINARY, SAPPHIRE_THERMAL_SETS
 
 
 # Sapphire (α-Al2O3, single crystal): White & Roberts, High Temp.-High Press. 15, 321 (1983), their recommended
@@ -211,7 +157,7 @@ def sapphire_crystal(rotation: ArrayLike | None = None, n: float = SAPPHIRE_INDE
     """Single-crystal sapphire as an elastic solid with its static dielectric constant, c along z by default.
 
     The substrate of a piezoelectric film (LiNbO3 on sapphire, an HBAR's AlN on sapphire). For its thermal
-    expansion in a cooldown see `sapphire_expansion`; for the photothermal cases, ``photothermal.Sapphire``.
+    expansion in a cooldown see `sapphire_expansion`; for the photothermal cases, `Sapphire`.
 
     Parameters
     ----------

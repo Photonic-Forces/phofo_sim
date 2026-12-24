@@ -23,7 +23,7 @@ spectra is their paper's.
 What is not known of their model, and so a part of the difference: the aluminium's E and ν (not given; Ranjan et
 al. 2021, the same group and kind of device, give E = 70 GPa, ν = 0.33, used here), the size and the conditions
 of their substrate, and the expansion data, which they took from Swenson 1983 (Si) and Nix & MacNair 1941 and Fang &
-Lo 2000 (Al) and which are taken here from Middelmann 2015 and the sources of ``materials.metals``. The
+Lo 2000 (Al) and which are taken here from Middelmann 2015 and the sources of ``materials.electrode_metals``. The
 figure is read to ±0.06e-4 away from the edge, and the edge of the wire in it lies at 2.41 µm, not 2.5: the
 points 0.4-0.6 µm from the edge carry that too.
 """

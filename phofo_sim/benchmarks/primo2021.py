@@ -32,7 +32,7 @@ import numpy as np
 
 from ..materials import Material, algaas_primo2021, isotropic_stiffness, lame_to_young
 from ..materials.base import Constant
-from ..materials.gaas import GAAS_THERMAL_SETS, PRIMO
+from ..materials.gallium_arsenide import GAAS_THERMAL_SETS, PRIMO
 from . import BenchmarkReport, Comparison, references
 
 if TYPE_CHECKING:

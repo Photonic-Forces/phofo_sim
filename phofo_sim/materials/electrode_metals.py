@@ -33,7 +33,8 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-from .base import Isotropic, expansion_from_strain, sampled_strain, tprc_fit
+from .base import Isotropic
+from .expansion import expansion_from_strain, sampled_strain, tprc_fit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
