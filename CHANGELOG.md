@@ -12,6 +12,14 @@ about them, and they say what was compared. Their gain is not stated until it is
 computer; the measurements are in
 VALIDATION.md, "Faster paths of 7 December 2026".
 
+## Unreleased
+
+- **changes results** (23 December 2026) `driven.ports`: a port's mode keeps its part in the PML. NGSolve 6.2.2608
+  evaluates an H(curl) field in a PML as 0 while the PML is set, and the mode was copied onto the model that way. It
+  matters where the mode reaches into the PML: a lossless straight guide of 300 x 220 nm silicon (n_eff 1.39 at
+  194 THz, smoke) transmits 1.0008 for 0.9943. The benchmark's guide, 529 nm wide, moves by 1e-6. Cuts, animations and
+  3D views of optical modes show the field in the PML, where they showed 0.
+
 ## 0.4.1, 22 December 2026
 
 - **changes results** (22 December 2026) The photoelastic set `"biegelsen1975_1.15um"` of silicon has p12 = 0.0093, as
