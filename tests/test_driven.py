@@ -126,7 +126,7 @@ def test_a_driven_beam_in_a_pml_decomposes_onto_its_breathing_mode(three_hole_be
 # ------------------------------------------------------------------------------------- ports
 
 # The transmission of a straight waveguide and of a cavity, through ports, are benchmarks of their own (minutes):
-# tests/manual/test_transmission.py. Here only what ports.add does to a structure and its mesh.
+# tests/manual/test_transmission.py. Here what ports.add does to a structure and its mesh, and the port's mode alone.
 
 
 def test_a_port_is_a_slab_of_copied_regions_with_its_faces_identified():
@@ -146,3 +146,29 @@ def test_a_port_is_a_slab_of_copied_regions_with_its_faces_identified():
     assert {"periodic_port1", "periodic_port2"} <= set(model.mesh.GetBoundaries())
     one = ports.add(structure, (0.5,), 0.3)  # a single port launches towards x = 0
     assert one.ports[0].direction == -1
+
+
+def test_a_ports_mode_solves_the_waveguides_equation_in_the_pml_too():
+    """A narrow guide (300 nm, n_eff 1.3), whose mode reaches into the PML. The port's mode is the slab's, copied onto
+    the model: at the unknowns inside the slab it solves A_λ v = 0. Without its part in the PML (NGSolve 6.2.2608
+    copies an H(curl) field as 0 there while the PML is set) the transmission of this guide came out 0.6% low."""
+    from phofo_sim.geom import nanobeam
+    from phofo_sim.linalg.operators import free_dof_indices
+    from phofo_sim.solve.driven import ports
+    from phofo_sim.solve.eigen.modes import model_forms
+
+    frequency, te_like = 194e12, {"y": "pec", "z": "pmc"}
+    model = nanobeam.in_line(None, waveguide=0.8, width=0.3).mesh("smoke", quiet=True)
+    problem = model_forms(model, "optics", te_like, 1)
+    free = free_dof_indices(problem.space)
+    modes = ports.PortModes(model, problem, free, te_like, 1)
+    mode = modes.mode("port1", frequency, guess=1.29 * 2 * np.pi * frequency / 2.998e14)
+
+    slab = model.mesh.Materials("|".join(ports.slab_regions(model, mode.port)))
+    inside = np.array(problem.space.GetDofs(slab)) & ~np.array(problem.space.GetDofs(~slab))
+    in_pml = np.array(problem.space.GetDofs(model.mesh.Materials("|".join(model.pml("optics")))))
+    apply = modes.operator(frequency)
+    for vector in (mode.incoming, mode.outgoing):
+        left = apply(vector)[inside[free]]
+        without = apply(np.where(in_pml[free], 0, vector))[inside[free]]  # as it was copied before
+        assert np.linalg.norm(left) < 1e-2 * np.linalg.norm(without)
