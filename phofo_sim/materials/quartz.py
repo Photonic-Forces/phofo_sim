@@ -13,20 +13,22 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .base import EPSILON_0, Constant, ThermalConstants
-from .dispersive import DispersiveMaterial, named_sets, paper_set
+from .dispersive import DispersiveMaterial, crystal_has_mechanics, named_sets, paper_set
 from .optical_data import QUARTZ_ORDINARY
 from .tensors import proper_rotation, rotate_piezoelectric, rotate_voigt, trigonal_voigt_matrix, uniaxial_matrix
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
 
+QUARTZ_DENSITY = 2648.0
+"""kg/m³: 2648.22 at 25 °C (IEEE UFFC, "The Constants of Alpha Quartz"); Crystran gives 2649."""
 _QUARTZ_REFERENCE = ThermalConstants(
     float(np.sqrt(11.7 * 6.5)),
     744.0,
-    density=2649.0,
+    density=QUARTZ_DENSITY,
     name="reference",
     source="k: √(k∥ k⊥) of 11.7 and 6.5 W/(m K) along and across c at 293 K (Korth Kristalle); c_p: 744 J/(kg K), "
-    "Korth (Crystran gives 710); ρ: Crystran",
+    "Korth (Crystran gives 710); ρ: IEEE UFFC, 25 °C",
 )
 QUARTZ_THERMAL_SETS = named_sets(
     _QUARTZ_REFERENCE,
@@ -42,7 +44,6 @@ QUARTZ_THERMAL_SETS = named_sets(
 QUARTZ_STIFFNESS = (86.74e9, 6.99e9, 11.91e9, -17.91e9, 107.2e9, 57.94e9)  # c11, c12, c13, c14, c33, c44
 QUARTZ_PIEZOELECTRIC = (0.171, -0.0406)  # e11, e14
 QUARTZ_DIELECTRIC = (39.21e-12 / EPSILON_0, 41.03e-12 / EPSILON_0)  # ε11, ε33: 4.43, 4.63
-QUARTZ_DENSITY = 2648.0
 BECHMANN = (
     "Bechmann, Phys. Rev. 110, 1060 (1958), doi 10.1103/PhysRev.110.1060, as Royer & Valier-Brasier, Elastic Waves in "
     "Solids 1 (Wiley 2022), Tables 1.6 and 1.8 (c to 0.1 GPa there; c, ε to four digits as Auld, Acoustic Fields and "
@@ -106,7 +107,8 @@ class Quartz(DispersiveMaterial):
     (`quartz_mechanics`).
 
     For heat spreading from a source on a face cut across the c axis, a half-space of √(k∥ k⊥) has the same steady
-    response as the crystal; the anisotropy of the index and of the conductivity is not modelled, and `rotation`
+    response as the crystal; the anisotropy of the index and of the conductivity is not modelled, the thermal
+    expansion is not given (heating a quartz region for its stress raises: give the set an ``expansion``), and `rotation`
     turns only the mechanical and electrical constants (ST-X: ``rotation=rotated_y_cut(42.75)``).
 
     Parameters
@@ -119,6 +121,8 @@ class Quartz(DispersiveMaterial):
         Give a number to replace Ghosh's.
     rotation : array_like of float, shape (3, 3), optional
         Crystal axes to simulation axes; default the crystal's.
+    mechanics : {"reference"} or None, default "reference"
+        None leaves out the stiffness and the piezoelectric matrix: not a solid.
     """
 
     label, dispersion, thermal_sets = "quartz", QUARTZ_ORDINARY, QUARTZ_THERMAL_SETS
@@ -129,6 +133,10 @@ class Quartz(DispersiveMaterial):
         thermal: ThermalConstants | str | None = "reference",
         permittivity: complex | None = None,
         rotation: ArrayLike | None = None,
+        mechanics: str | None = "reference",
     ) -> None:
         tensors, constants = quartz_mechanics(rotation)
+        if not crystal_has_mechanics(mechanics, self.label):
+            tensors = {"dielectric": tensors["dielectric"]}
+            constants = constants[-1:]
         self._build(wavelength, thermal, permittivity, extra=tuple(constants), **tensors)

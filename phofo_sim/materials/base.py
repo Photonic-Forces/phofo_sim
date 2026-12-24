@@ -267,6 +267,80 @@ def thermal_set(
     raise ValueError(f"Unknown thermal set {value!r} for {material}. Choose one of: {', '.join(sets) or 'none'}.")
 
 
+@dataclass(frozen=True)
+class ElasticConstants:
+    """The elastic constants of an isotropic material: Young's modulus and Poisson's ratio.
+
+    What the isotropic solids (`Gold`, `Aluminium`, `FusedSilica`, `SiliconNitride`) take as ``mechanics``, as they take
+    a `ThermalConstants` as ``thermal``. The values of a thin film depend on how it was made: give those of your own
+    film where you know them.
+
+    >>> film = ElasticConstants(60e9, 0.44, source="nanoindentation of our evaporated 50 nm film")
+    >>> gold = Gold(mechanics=film)
+
+    Parameters
+    ----------
+    youngs_modulus : float
+        Young's modulus E, in Pa.
+    poisson_ratio : float
+        Poisson's ratio ν.
+    name : str, default "given"
+        A label (shown by `Material.summary`).
+    source : str, default "given by the user"
+        Where the numbers come from (shown by `Material.summary`).
+    """
+
+    youngs_modulus: float
+    poisson_ratio: float
+    name: str = "given"
+    source: str = GIVEN
+
+    def as_constants(self) -> list[Constant]:
+        """The values as Constant objects, for `Material.summary`.
+
+        Returns
+        -------
+        list of Constant
+            Young's modulus and Poisson's ratio, with the name and source of this set as their source.
+        """
+        source = f"{self.name}: {self.source}"
+        return [
+            Constant("Young's modulus E", self.youngs_modulus, "Pa", source),
+            Constant("Poisson's ratio", self.poisson_ratio, "", source),
+        ]
+
+
+def elastic_set(
+    value: ElasticConstants | str | None, sets: Mapping[str, ElasticConstants], material: str
+) -> ElasticConstants | None:
+    """An ElasticConstants from what the user gave: None, an ElasticConstants, or the name of one of `sets`.
+
+    Parameters
+    ----------
+    value : ElasticConstants, str or None
+        What the user gave.
+    sets : dict of str to ElasticConstants
+        The named elastic sets of the material.
+    material : str
+        The name of the material, for the error message.
+
+    Returns
+    -------
+    ElasticConstants or None
+        The set of that name; `value` itself when it is an ElasticConstants or None.
+
+    Raises
+    ------
+    ValueError
+        If `value` is neither None, an ElasticConstants nor a name in `sets`.
+    """
+    if value is None or isinstance(value, ElasticConstants):
+        return value
+    if isinstance(value, str) and value in sets:
+        return sets[value]
+    raise ValueError(f"Unknown elastic set {value!r} for {material}. Choose one of: {', '.join(sets) or 'none'}.")
+
+
 FILM_STRESS_CONSTANT = "film stress before release"
 
 
@@ -388,7 +462,10 @@ class Material:
             raise TypeError(f"thermal must be a ThermalConstants or None, not {thermal!r}.")
         self.thermal = thermal
         if thermal is not None:
-            self.constants += thermal.as_constants()
+            rows = thermal.as_constants()
+            if thermal.expansion is None and thermal_expansion is not None:  # heating takes α(T): `heating_expansion`
+                rows = [c for c in rows if c.name != "thermal expansion α"]
+            self.constants += rows
         self.thermal_expansion = thermal_expansion
         self.film_stress = film_stress_voigt(film_stress)
         if film_stress is not None and not any(c.name == FILM_STRESS_CONSTANT for c in self.constants):

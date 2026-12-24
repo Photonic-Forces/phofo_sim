@@ -71,11 +71,12 @@ section "Silicon material parameters".
 from __future__ import annotations
 
 from .air import AIR_THERMAL, AIR_THERMAL_SETS, Air, air_conductivity, air_density, air_heat_capacity, air_thermal
-from .aluminium import ALUMINIUM_THERMAL_SETS, Aluminium
+from .aluminium import ALUMINIUM_ELASTIC_SETS, ALUMINIUM_THERMAL_SETS, Aluminium
 from .aluminium_nitride import AluminiumNitride
 from .base import (
     EPSILON_0,
     Constant,
+    ElasticConstants,
     Isotropic,
     Material,
     ThermalConstants,
@@ -91,13 +92,20 @@ from .expansion import expansion_from_strain
 from .gallium_arsenide import GAAS_THERMAL_SETS, GaAs, algaas_primo2021, lame_to_young
 from .gallium_phosphide import GaP
 from .glycerol import GLYCEROL_THERMAL_SETS, Glycerol
-from .gold import GOLD_THERMAL_SETS, Gold, gold_surface_damped
+from .gold import GOLD_ELASTIC_SETS, GOLD_THERMAL_SETS, Gold, gold_surface_damped
 from .lithium_niobate import LithiumNiobate
 from .optical_data import Dispersion
 from .pzt import PZT
 from .quartz import QUARTZ_THERMAL_SETS, Quartz
 from .sapphire import SAPPHIRE_THERMAL_SETS, Sapphire, sapphire_crystal, sapphire_expansion
-from .silica import FUSED_SILICA_THERMAL_SETS, FusedSilica, fused_silica_thermal, silica_expansion, thermal_oxide
+from .silica import (
+    FUSED_SILICA_THERMAL_SETS,
+    SILICA_ELASTIC_SETS,
+    FusedSilica,
+    fused_silica_thermal,
+    silica_expansion,
+    thermal_oxide,
+)
 from .silicon import (
     PHOTOELASTIC_SETS,
     SILICON_DENSITY,
@@ -116,7 +124,7 @@ from .silicon import (
     silicon_thermal,
     silicon_visible_permittivity,
 )
-from .silicon_nitride import SILICON_NITRIDE_THERMAL_SETS, SiliconNitride
+from .silicon_nitride import SILICON_NITRIDE_ELASTIC_SETS, SILICON_NITRIDE_THERMAL_SETS, SiliconNitride
 from .tensors import (
     VOIGT_PAIRS,
     cubic_voigt_matrix,

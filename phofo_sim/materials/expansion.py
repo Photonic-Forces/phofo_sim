@@ -7,7 +7,7 @@ fits (`sampled_strain`), its derivative α(T) (`expansion_from_strain`), and any
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
@@ -140,3 +140,37 @@ def expansion_from_strain(
         return np.where(at < low, 0.0, values)
 
     return alpha
+
+
+TPRC_METALS = "TPRC vol. 12 (Touloukian et al. 1975), recommended values, ±3 %"
+"""The source of the metals' α(T): Touloukian, Kirby, Taylor & Desai, Thermophysical Properties of Matter vol. 12,
+"Thermal Expansion: Metallic Elements and Alloys" (1975). As ΔL/L₂₉₃ in %: their tables below 100 K, their fits
+("represented approximately by") above, each fit shifted to 0 at 293 K. Bulk polycrystals: a thin film has the bulk's α
+to within its texture (TPRC gives no film data); its grain structure and its stress set by deposition are another matter
+(mechanics.Cooldown)."""
+
+
+class TprcExpansion(NamedTuple):
+    """ΔL/L₂₉₃ of a metal as TPRC gives it: a table (T in K, ΔL/L in %) below its fits, and the fits."""
+
+    temperatures: Sequence[float]
+    percent: ArrayLike
+    fits: list[tuple[float, float, Callable[[ArrayLike], NDArray[np.floating]]]]
+    """(lowest T, highest T, ΔL/L₂₉₃ as a fraction: `tprc_fit`) of each fit."""
+
+    def alpha(self, name: str) -> Callable[[NDArray[np.floating]], NDArray[np.floating]]:
+        """α(T) of the metal.
+
+        Parameters
+        ----------
+        name : str
+            The metal, for the warning above the data.
+
+        Returns
+        -------
+        callable
+            α(T) in 1/K for an array of T in K (`expansion_from_strain`).
+        """
+        return expansion_from_strain(
+            *sampled_strain((self.temperatures, np.array(self.percent, dtype=float) / 100), self.fits), name
+        )

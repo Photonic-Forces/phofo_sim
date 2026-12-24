@@ -154,13 +154,89 @@ def test_each_papers_set_is_what_the_paper_used_and_the_rest_from_the_reference(
     assert given.conductivity == 317.0 and "k from the reference set" in given.source
 
 
-def test_none_of_them_is_a_solid_and_each_can_take_a_given_permittivity():
-    for material in (Gold(), Water(), FusedSilica(), Sapphire(), SiliconNitride(), Glycerol(), Aluminium()):
+def test_the_liquids_and_calcium_fluoride_are_no_solids_and_each_can_take_a_given_permittivity():
+    for material in (Water(), Glycerol(), CalciumFluoride()):
         assert material.is_thermal and not material.is_solid
     assert Gold(permittivity=-11.573 + 1.259j).permittivity == -11.573 + 1.259j
     water = Water(0.6328, "baffou2011", 1.78)  # by place: wavelength, thermal, permittivity, as each of them takes
     assert (water.wavelength, water.thermal.conductivity, water.permittivity) == (0.6328, 0.60, 1.78)
     assert water.name == "water (0.6328 µm)" and SiliconNitride().name == "SiN (0.532 µm)"
+
+
+@pytest.mark.parametrize("metal, name", [(Gold, "Au"), (Aluminium, "Al")])
+def test_a_metal_with_light_and_heat_is_the_solid_of_its_electrode(metal, name):
+    """One set of constants: `Gold()` moves, and expands when heated, as `electrode_metal("Au")` does."""
+    from phofo_sim.materials import ElasticConstants, electrode_metal, isotropic_stiffness
+    from phofo_sim.physics.mechanics.cooldown import expansion_record
+
+    whole, electrode = metal(), electrode_metal(name)
+    assert whole.is_solid and whole.is_thermal and whole.permittivity.imag > 0
+    assert np.array_equal(whole.stiffness, electrode.stiffness) and whole.density == electrode.density
+    assert np.array_equal(metal(mechanics="4K").stiffness, electrode_metal(name, "4K").stiffness)
+    assert np.array_equal(whole.heating_expansion(), electrode.heating_expansion())
+    assert expansion_record(whole.thermal_expansion) == name  # a run folder keeps it by its name
+    assert not any(c.value == "not set" for c in whole.constants)  # the summary: α is known
+    # without mechanics: light and heat only
+    still = metal(mechanics=None)
+    assert still.is_thermal and not still.is_solid and still.permittivity == whole.permittivity
+    # a film's own constants
+    film = metal(mechanics=ElasticConstants(60e9, 0.4, source="our film"), film_stress=1e8)
+    assert film.stiffness == pytest.approx(isotropic_stiffness(60e9, 0.4))
+    assert film.film_stress == pytest.approx([1e8, 1e8, 0, 0, 0, 0])
+    assert [c.source for c in film.constants if c.name == "Young's modulus E"] == ["given: our film"]
+    with pytest.raises(ValueError, match="Unknown elastic set '77K'"):
+        metal(mechanics="77K")
+    with pytest.raises(ValueError, match="film stress needs elastic constants"):
+        metal(mechanics=None, film_stress=1e8)
+
+
+def test_silica_sapphire_and_quartz_are_one_material_each_with_one_density():
+    """The oxide film and the sapphire substrate are `FusedSilica` and `Sapphire` without heat."""
+    from phofo_sim.materials import crystal_z_at, sapphire_crystal, sapphire_expansion, thermal_oxide
+
+    glass, oxide = FusedSilica(), thermal_oxide()
+    assert np.array_equal(glass.stiffness, oxide.stiffness) and np.array_equal(glass.dielectric, oxide.dielectric)
+    assert oxide.permittivity == 1.444**2 and oxide.thermal is None and oxide.name == "SiO2 (type II, 1300 K)"
+    assert thermal_oxide(dielectric=4.2).dielectric == pytest.approx(4.2 * np.eye(3))
+    assert glass.heating_expansion()[:3] == pytest.approx(5.3e-7, rel=0.02)  # SRM 739
+
+    sapphire, substrate = Sapphire(), sapphire_crystal()
+    assert np.array_equal(sapphire.stiffness, substrate.stiffness) and substrate.thermal is None
+    T = np.array([4.0, 77.0, 300.0, 700.0])
+    assert np.array_equal(sapphire.thermal_expansion(T), sapphire_expansion("c-plane")(T))
+    a_plane = Sapphire(rotation=crystal_z_at(0.0))  # c along x
+    assert a_plane.thermal_expansion(T) == pytest.approx(sapphire_expansion("a-plane")(T), abs=1e-18)
+    tilted = Sapphire(rotation=crystal_z_at(30.0)).heating_expansion()  # c at 30° in the plane
+    tensor = np.array([[tilted[0], tilted[5]], [tilted[5], tilted[1]]])
+    assert np.linalg.eigvalsh(tensor) == pytest.approx([5.062e-6, 5.802e-6], rel=1e-3)
+
+    for material in (glass, oxide, sapphire, substrate, Quartz()):
+        assert material.is_solid
+        assert material.thermal is None or material.thermal.density == material.density
+    for still in (FusedSilica(mechanics=None), Sapphire(mechanics=None), Quartz(mechanics=None)):
+        assert still.is_thermal and not still.is_solid and not still.is_piezoelectric and still.dielectric is not None
+    with pytest.raises(ValueError, match="give it to Material"):
+        Sapphire(mechanics="mine")
+
+
+def test_silicon_nitride_is_a_film_with_constants_that_can_be_given():
+    from phofo_sim.materials import SILICON_NITRIDE_THERMAL_SETS, ElasticConstants, isotropic_stiffness
+
+    film = SiliconNitride(film_stress=1.1e9)
+    assert film.is_solid and film.film_stress == pytest.approx([1.1e9, 1.1e9, 0, 0, 0, 0])
+    assert film.stiffness == pytest.approx(isotropic_stiffness(255e9, 0.23))
+    assert SiliconNitride(mechanics="vlassak1992").stiffness == pytest.approx(isotropic_stiffness(222e9, 0.28))
+    own = SiliconNitride(mechanics=ElasticConstants(240e9, 0.25), expansion=2.3e-6)
+    assert own.stiffness == pytest.approx(isotropic_stiffness(240e9, 0.25))
+    assert own.heating_expansion()[:3] == pytest.approx(2.3e-6) and own.thermal.conductivity == 3.0
+    # α near room temperature, the mean of six films, with every paper's set; no α(T), so a cooldown refuses it
+    assert np.mean([1.45, 1.28, 1.06, 1.51, 1.29, 1.55]) == pytest.approx(1.36, abs=0.005)
+    for name in SILICON_NITRIDE_THERMAL_SETS:
+        assert SiliconNitride(thermal=name).heating_expansion()[:3] == pytest.approx(1.36e-6)
+    assert film.thermal_expansion is None
+    assert not SiliconNitride(mechanics=None).is_solid
+    with pytest.raises(ValueError, match="part of its thermal set"):
+        SiliconNitride(thermal=None, expansion=2.3e-6)
 
 
 def test_the_surface_damping_of_small_gold_spheres_is_berciauds():

@@ -1,5 +1,9 @@
 """Electrode metals as isotropic solids, for the electrodes of piezoelectric devices (thin films on a resonator).
 
+An electrode here has no light and no heat: ε = 1, and no thermal constants. For gold or aluminium that light or heat
+reaches take `Gold` or `Aluminium`: the same E, ν, ρ and α(T), which are kept there. Nb, Ti and MoRe have no optical or
+thermal data in the package.
+
 >>> from phofo_sim.materials import electrode_metal
 >>> nb = electrode_metal("Nb")                    # E, ν, ρ of polycrystalline niobium at room temperature
 >>> electrode_metal("Al", temperature="4K")       # the moduli extrapolated to 0-4 K
@@ -33,20 +37,17 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-from .base import Isotropic
-from .expansion import expansion_from_strain, sampled_strain, tprc_fit
+from .aluminium import ALUMINIUM_DENSITY, ALUMINIUM_ELASTIC_SETS, ALUMINIUM_EXPANSION
+from .base import ElasticConstants, Isotropic
+from .dispersive import KAYE_LABY, NIST_DENSITY
+from .expansion import TPRC_METALS, TprcExpansion, tprc_fit
+from .gold import GOLD_DENSITY, GOLD_ELASTIC_SETS, GOLD_EXPANSION
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping
     from typing import Any
 
     from numpy.typing import ArrayLike, NDArray
-
-KAYE_LABY = (
-    "Kaye & Laby, Tables of Physical and Chemical Constants, §2.2.2 'Elasticities of metals and alloys', 20 °C "
-    "(NPL; web.archive.org snapshot of kayelaby.npl.co.uk, 2016)"
-)
-NIST_DENSITY = "NIST XCOM Table 1 (physics.nist.gov/PhysRefData/XrayMassCoef/tab1.html)"
 
 
 class ElectrodeMetal(NamedTuple):
@@ -66,13 +67,20 @@ class ElectrodeMetal(NamedTuple):
     """Of the density."""
 
 
+def _of(sets: Mapping[str, ElasticConstants], density: float) -> ElectrodeMetal:
+    """The row of a metal that has a file of its own."""
+    room, cold = sets["reference"], sets["4K"]
+    return ElectrodeMetal(
+        room.youngs_modulus, cold.youngs_modulus, room.poisson_ratio, density, f"{room.source}; 4 K: {cold.source}",
+        NIST_DENSITY,
+    )  # fmt: skip
+
+
 ELECTRODE_METALS = {
     "Nb": ElectrodeMetal(105e9, 113e9, 0.40, 8570.0, KAYE_LABY + "; 4 K: Simmons & Wang (1971) c_ij, Voigt-Reuss-Hill",
                          NIST_DENSITY),
-    "Al": ElectrodeMetal(70e9, 78e9, 0.35, 2699.0,
-                         KAYE_LABY + "; 4 K: Kamm & Alers, JAP 35, 327 (1964), Voigt-Reuss-Hill", NIST_DENSITY),
-    "Au": ElectrodeMetal(78e9, 85e9, 0.44, 19320.0, KAYE_LABY + "; 4 K: Neighbours & Alers, PR 111, 707 (1958)",
-                         NIST_DENSITY),
+    "Al": _of(ALUMINIUM_ELASTIC_SETS, ALUMINIUM_DENSITY),
+    "Au": _of(GOLD_ELASTIC_SETS, GOLD_DENSITY),
     "Ti": ElectrodeMetal(116e9, 131e9, 0.32, 4540.0, KAYE_LABY + "; 4 K: Fisher & Renken, PR 135, A482 (1964)",
                          NIST_DENSITY),
     "MoRe": ElectrodeMetal(
@@ -126,52 +134,18 @@ def electrode_metal(
         E=E,
         nu=metal.poisson_ratio,
         rho=metal.density,
-        source=f"E: {given}; ρ: {metal.density_source}" + (f"; α(T): {_TPRC}" if name in _EXPANSION_DATA else ""),
+        source=f"E: {given}; ρ: {metal.density_source}" + (f"; α(T): {TPRC_METALS}" if name in _EXPANSION_DATA else ""),
         film_stress=film_stress,
         dielectric=1.0,
         thermal_expansion=metal_expansion(name),
     )
 
 
-# Thermal expansion, for a cooldown (mechanics.Cooldown): the recommended values of TPRC, Touloukian, Kirby, Taylor &
-# Desai, Thermophysical Properties of Matter vol. 12, "Thermal Expansion: Metallic Elements and Alloys" (1975), as
-# ΔL/L₂₉₃ in %: their tables below 100 K, their fits ("represented approximately by") above, each fit shifted to
-# 0 at 293 K (Al's high fit gives +0.0015 % there). ±3 % (Nb ±5 % above 1200 K). Al below 293 K: NBS Monograph 29
-# (Corruccini & Gniewek 1961), Table 2.1, every 10-20 K (mainly Altman, Rubin & Johnston 1954): -0.415 % at 0-20 K,
-# as NIST's fit for 6061-T6 (-0.41545 %); TPRC's table has -0.418 % at 5 K, its fit 5-300 K -0.4224 % (1 % off its
-# own table, so not used). Bulk polycrystals: a thin film has the bulk's α to within its texture (TPRC gives no film
-# data); its grain structure and its stress set by deposition are another matter (mechanics.Cooldown).
-_TPRC = "TPRC vol. 12 (Touloukian et al. 1975), recommended values, ±3 %"
-
-
-class TprcExpansion(NamedTuple):
-    """ΔL/L₂₉₃ of a metal as TPRC gives it: a table (T in K, ΔL/L in %) below its fits, and the fits."""
-
-    temperatures: Sequence[float]
-    percent: ArrayLike
-    fits: list[tuple[float, float, Callable[[ArrayLike], NDArray[np.floating]]]]
-    """(lowest T, highest T, ΔL/L₂₉₃ as a fraction: `tprc_fit`) of each fit."""
-
-
+# Thermal expansion, for a cooldown (mechanics.Cooldown): the recommended values of TPRC (`expansion.TPRC_METALS`),
+# ±3 % (Nb ±5 % above 1200 K). Al and Au: their own files.
 _EXPANSION_DATA = {
-    # Monograph 29 Table 2.1, 10-293 K, 10⁵ (L₂₉₃ - L_T) / L₂₉₃ as -ΔL/L in 1e-3 %; TPRC 1R's fit 300-900 K (in T - 300).
-    "Al": TprcExpansion(
-        [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200, 220, 240, 260, 273, 280, 293.15],
-        -1e-3
-        * np.array(
-            [415, 415, 414, 413, 410, 405, 399, 391, 381, 370, 343, 312, 277, 240, 201, 160, 118, 75, 45, 30, 0]
-        ),
-        [(295.0, 900.0, tprc_fit([0.018, 2.364e-3, 4.164e-7, 8.270e-10], 300.0))],
-    ),
-    # 19R: the table to 50 K, the fits 100-293 K (in T - 100) and 293-1300 K (in T - 293).
-    "Au": TprcExpansion(
-        [2.0, 5.0, 25.0, 50.0],
-        [-0.327, -0.327, -0.325, -0.311],
-        [
-            (100.0, 293.15, tprc_fit([-0.260, 1.167e-3, 1.347e-6, -2.117e-9], 100.0)),
-            (295.0, 1300.0, tprc_fit([0.0, 1.451e-3, 1.213e-7, 1.681e-10], 293.0)),
-        ],
-    ),
+    "Al": ALUMINIUM_EXPANSION,
+    "Au": GOLD_EXPANSION,
     # 35R: the table to 50 K, the fits 100-293 K and 293-2300 K (here to 1500 K).
     "Nb": TprcExpansion(
         [5.0, 25.0, 50.0],
@@ -205,6 +179,4 @@ def metal_expansion(name: str) -> Callable[[NDArray[np.floating]], NDArray[np.fl
     """
     if name not in _EXPANSION_DATA:
         return None
-    data = _EXPANSION_DATA[name]
-    T, strain = sampled_strain((data.temperatures, np.array(data.percent, dtype=float) / 100), data.fits)
-    return expansion_from_strain(T, strain, name)
+    return _EXPANSION_DATA[name].alpha(name)

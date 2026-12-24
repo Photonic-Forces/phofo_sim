@@ -33,23 +33,35 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .base import Isotropic, ThermalConstants, given_or
-from .dispersive import DispersiveMaterial, named_sets, paper_set
+from .base import GIVEN, Constant, ElasticConstants, ThermalConstants
+from .dispersive import DispersiveSolid, named_sets, paper_set
 from .expansion import expansion_from_strain, sampled_strain, tprc_fit
 from .optical_data import FUSED_SILICA
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from typing import Any
 
-    from numpy.typing import NDArray
+    from numpy.typing import ArrayLike, NDArray
 
+SILICA_DENSITY = 2201.0
+"""kg/m³: Corning HPFS 7980 data sheet (Heraeus Suprasil: 2.20 g/cm³)."""
+SILICA_ELASTIC_SETS = named_sets(
+    ElasticConstants(72.7e9, 0.16, "reference", "Corning HPFS 7980 fused silica data sheet (E 72.7 GPa, ν 0.16)")
+)
+"""Silica's elastic sets (module docstring)."""
+OXIDE_DIELECTRIC = 3.9
+"""The static relative permittivity of a thermal oxide (`OXIDE_DIELECTRIC_SOURCE`)."""
+OXIDE_DIELECTRIC_SOURCE = (
+    "thermal SiO2, low frequency: Sze & Ng, Physics of Semiconductor Devices, 3rd ed. (2007), appendix on SiO2"
+)
 _SILICA_REFERENCE = ThermalConstants(
     1.38,
     772.0,
-    density=2200.0,
+    density=SILICA_DENSITY,
     name="reference",
-    source="Heraeus Suprasil data sheet: k 1.38 W/(m K) at 20 °C, mean c_p 772 J/(kg K) over 0-100 °C, ρ 2.20 g/cm³ "
-    "(Corning HPFS 7980: 1.38, 770, 2.20)",
+    source="Heraeus Suprasil data sheet: k 1.38 W/(m K) at 20 °C, mean c_p 772 J/(kg K) over 0-100 °C (Corning "
+    "HPFS 7980: 1.38, 770); ρ: Corning, 2.201 g/cm³ (Heraeus 2.20)",
 )
 FUSED_SILICA_THERMAL_SETS = named_sets(
     _SILICA_REFERENCE,
@@ -119,32 +131,6 @@ def fused_silica_thermal(T: float) -> ThermalConstants:
 FUSED_SILICA_THERMAL_SETS["powell1966"] = fused_silica_thermal(300.0)
 
 
-class FusedSilica(DispersiveMaterial):
-    """Fused silica (glass): Malitson's index at a wavelength, and its constants at room temperature.
-
-    ``thermal="powell1966"`` gives k along NSRDS-8's curve in T instead (`fused_silica_thermal`).
-
-    Parameters
-    ----------
-    wavelength : float, default 0.532
-        The vacuum wavelength, in µm (0.21-6.7 µm).
-    thermal : str, ThermalConstants or None, default "reference"
-        A set of ``FUSED_SILICA_THERMAL_SETS``, a ThermalConstants, or None.
-    permittivity : complex, optional
-        Give a number to replace Malitson's.
-    """
-
-    label, dispersion, thermal_sets = "fused silica", FUSED_SILICA, FUSED_SILICA_THERMAL_SETS
-
-
-OXIDE_ELASTIC = (72.7e9, 0.16, 2201.0)
-"""E (Pa), ν and ρ (kg/m³) of fused silica, Corning HPFS 7980 (module docstring)."""
-_ELASTIC_SOURCE = "Corning HPFS 7980 fused silica data sheet (E 72.7 GPa, ν 0.16, ρ 2.201 g/cm³)"
-OXIDE_DIELECTRIC = 3.9
-"""The static relative permittivity of a thermal oxide (`OXIDE_DIELECTRIC_SOURCE`)."""
-OXIDE_DIELECTRIC_SOURCE = (
-    "thermal SiO2, low frequency: Sze & Ng, Physics of Semiconductor Devices, 3rd ed. (2007), appendix on SiO2"
-)
 # TPRC 76R: (low range, its fit), (high range, its fit), each a cubic in T in %.
 _GLASSES = {
     "type II, 1300 K": (
@@ -195,10 +181,63 @@ def silica_expansion(glass: str = "type II, 1300 K") -> Callable[[NDArray[np.flo
     return expansion_from_strain(T, strain, f"SiO2 ({glass})")
 
 
+class FusedSilica(DispersiveSolid):
+    """Fused silica (glass): Malitson's index at a wavelength, its thermal and elastic constants, and α(T).
+
+    ``thermal="powell1966"`` gives k along NSRDS-8's curve in T instead (`fused_silica_thermal`). No photoelastic
+    constants: for g0 with a moving glass region, leave it out of ``photoelastic_regions``.
+
+    **What the data are of.** Bulk glass at room temperature, all of it. For a thermal or deposited oxide film take
+    `thermal_oxide`, whose E differs from this by a few % with how it was grown.
+
+    Parameters
+    ----------
+    wavelength : float, default 0.532
+        The vacuum wavelength, in µm (0.21-6.7 µm).
+    thermal : str, ThermalConstants or None, default "reference"
+        A set of ``FUSED_SILICA_THERMAL_SETS``, a ThermalConstants, or None.
+    permittivity : complex, optional
+        Give a number to replace Malitson's.
+    mechanics : str, ElasticConstants or None, default "reference"
+        A set of ``SILICA_ELASTIC_SETS``, an ElasticConstants, or None: not a solid.
+    film_stress : float, array_like of 6 float, or callable, optional
+        The stress of a film before release, in Pa (`film_stress_voigt` for its forms).
+    glass : str, default "SRM 739"
+        The glass whose expansion it takes (`silica_expansion`): NBS's reference fused silica.
+    """
+
+    label, dispersion, thermal_sets = "fused silica", FUSED_SILICA, FUSED_SILICA_THERMAL_SETS
+    elastic_sets = SILICA_ELASTIC_SETS
+    static_dielectric = Constant("dielectric constant", OXIDE_DIELECTRIC, "", OXIDE_DIELECTRIC_SOURCE)
+
+    def __init__(
+        self,
+        wavelength: float = 0.532,
+        thermal: ThermalConstants | str | None = "reference",
+        permittivity: complex | None = None,
+        mechanics: ElasticConstants | str | None = "reference",
+        film_stress: ArrayLike | Callable[[Any], Any] | None = None,
+        glass: str = "SRM 739",
+    ) -> None:
+        self.glass = glass
+        super().__init__(wavelength, thermal, permittivity, mechanics, film_stress)
+
+    def _expansion(self) -> tuple[Callable, str]:
+        source = f"TPRC vol. 13 Table 76R ({self.glass}), below 80 K Gibbons 1959"
+        return silica_expansion(self.glass), source
+
+
 def thermal_oxide(
     glass: str = "type II, 1300 K", name: str = "SiO2", dielectric: float = OXIDE_DIELECTRIC
-) -> Isotropic:
-    """Silicon dioxide as an isotropic solid with α(T): a thermal or deposited oxide film (module docstring).
+) -> FusedSilica:
+    """Silicon dioxide as a film for the mechanics and the optics at 1550 nm: a thermal or deposited oxide.
+
+    `FusedSilica` at 1550 nm without its thermal constants (no heat flows in it), with the α(T) of a glass quenched
+    near a thermal oxide's growth temperature.
+
+    **What the data are of.** Bulk fused silica, but for the dielectric constant. No value here was measured on a film:
+    a thermal oxide's E differs by a few % with how it was grown, a deposited oxide's by more, and its film stress is
+    not set (``film_stress``).
 
     Parameters
     ----------
@@ -211,13 +250,14 @@ def thermal_oxide(
 
     Returns
     -------
-    Isotropic
+    FusedSilica
         E, ν and ρ of fused silica, n = 1.444 (fused silica at 1550 nm), the dielectric constant and α(T).
     """
-    E, nu, rho = OXIDE_ELASTIC
-    material = Isotropic(
-        f"{name} ({glass})", n=1.444, E=E, nu=nu, rho=rho, thermal_expansion=silica_expansion(glass),
-        dielectric=dielectric,
-        source=f"{_ELASTIC_SOURCE}; α(T): TPRC vol. 13 Table 76R ({glass}), below 80 K Gibbons 1959",
-    )  # fmt: skip
-    return material.cite("dielectric constant", given_or(dielectric, OXIDE_DIELECTRIC, OXIDE_DIELECTRIC_SOURCE))
+    oxide = FusedSilica(1.55, thermal=None, permittivity=1.444**2, glass=glass)
+    oxide.name = f"{name} ({glass})"
+    oxide.cite("permittivity", "n = 1.444: fused silica at 1550 nm")
+    if dielectric != OXIDE_DIELECTRIC:
+        oxide.dielectric = dielectric
+        row = next(i for i, c in enumerate(oxide.constants) if c.name == "dielectric constant")
+        oxide.constants[row] = Constant("dielectric constant", dielectric, "", GIVEN)
+    return oxide

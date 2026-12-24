@@ -1,4 +1,4 @@
-"""Gold: Johnson & Christy's ε, the damping of small spheres, and its thermal constants.
+"""Gold: Johnson & Christy's ε, the damping of small spheres, and its thermal and elastic constants.
 
 BENCHMARK_DATA.md, "Materials for heat in time and nanoparticles", compares the values with the papers'.
 """
@@ -9,17 +9,38 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .base import GIVEN, Constant, ThermalConstants
-from .dispersive import DispersiveMaterial, named_sets, paper_set
+from .base import GIVEN, Constant, ElasticConstants, ThermalConstants
+from .dispersive import CONDUCTOR, KAYE_LABY, DispersiveSolid, named_sets, paper_set
+from .expansion import TPRC_METALS, TprcExpansion, tprc_fit
 from .optical_data import GOLD
 
 if TYPE_CHECKING:
-    pass
+    from collections.abc import Callable
+    from typing import Any
 
+    from numpy.typing import ArrayLike
+
+GOLD_DENSITY = 19320.0
+"""kg/m³, NIST XCOM Table 1."""
+GOLD_ELASTIC_SETS = named_sets(
+    ElasticConstants(78e9, 0.44, "reference", KAYE_LABY),
+    ElasticConstants(85e9, 0.44, "4K", "Neighbours & Alers, PR 111, 707 (1958)"),
+)
+"""Gold's elastic sets: bulk polycrystals at 20 °C and at 0-4 K (ν as at room temperature)."""
+# TPRC 19R: the table to 50 K, the fits 100-293 K (in T - 100) and 293-1300 K (in T - 293).
+GOLD_EXPANSION = TprcExpansion(
+    [2.0, 5.0, 25.0, 50.0],
+    [-0.327, -0.327, -0.325, -0.311],
+    [
+        (100.0, 293.15, tprc_fit([-0.260, 1.167e-3, 1.347e-6, -2.117e-9], 100.0)),
+        (295.0, 1300.0, tprc_fit([0.0, 1.451e-3, 1.213e-7, 1.681e-10], 293.0)),
+    ],
+)
+"""Gold's ΔL/L₂₉₃ (`expansion.TPRC_METALS`): -0.327 % from 293 to 4 K."""
 _GOLD_REFERENCE = ThermalConstants(
     317.0,
     25.42 / 196.967e-3,  # J/(mol K) / kg/mol
-    density=19320.0,
+    density=GOLD_DENSITY,
     name="reference",
     source="k: Ho, Powell & Liley, J. Phys. Chem. Ref. Data 1, 279 (1972), p. 340, 300 K (±2%); c_p: 25.42 J/(mol K) "
     "at 298.15 K (NBS Tech. Note 270, via WebElements), M = 196.967 g/mol; ρ: NIST X-Ray Mass Attenuation Coefficients (Hubbell & Seltzer, NIST SRD 126), Table 1",
@@ -117,8 +138,13 @@ def gold_surface_damped(
     return complex(permittivity + wp2 / (w**2 + 1j * w * g0) - wp2 / (w**2 + 1j * w * (g0 + surface)))
 
 
-class Gold(DispersiveMaterial):
-    """Gold: Johnson & Christy's ε at a wavelength, and its thermal constants at room temperature.
+class Gold(DispersiveSolid):
+    """Gold: Johnson & Christy's ε at a wavelength, its thermal and elastic constants, and α(T).
+
+    **What the data are of.** ε is of films evaporated in vacuum, at room temperature (Johnson & Christy 1972). The
+    thermal and elastic constants and α(T) are of the bulk metal: E of evaporated films is about 60 GPa, not 78, and a
+    film conducts heat less well the thinner it is. For a film give its own `ElasticConstants` and `ThermalConstants`
+    where you know them.
 
     For a sphere smaller than the electrons' mean free path (about 40 nm), give its `radius`: ε then has the extra
     damping at its surface (`gold_surface_damped`).
@@ -136,6 +162,10 @@ class Gold(DispersiveMaterial):
         one given).
     surface_damping : float, default 0.25
         The constant A of that damping (Berciaud 2005; `gold_surface_damped` for others).
+    mechanics : str, ElasticConstants or None, default "reference"
+        A set of ``GOLD_ELASTIC_SETS`` ("reference" at 20 °C, or "4K"), an ElasticConstants, or None: not a solid.
+    film_stress : float, array_like of 6 float, or callable, optional
+        The stress of the film before release, in Pa (`film_stress_voigt` for its forms).
 
     Raises
     ------
@@ -144,6 +174,7 @@ class Gold(DispersiveMaterial):
     """
 
     label, dispersion, thermal_sets = "Au", GOLD, GOLD_THERMAL_SETS
+    elastic_sets, static_dielectric = GOLD_ELASTIC_SETS, CONDUCTOR
     extra = (
         Constant(
             "electron heat capacity γ (C_e = γ T_e)",
@@ -166,6 +197,8 @@ class Gold(DispersiveMaterial):
         permittivity: complex | None = None,
         radius: float | None = None,
         surface_damping: float = GOLD_SURFACE_DAMPING,
+        mechanics: ElasticConstants | str | None = "reference",
+        film_stress: ArrayLike | Callable[[Any], Any] | None = None,
     ) -> None:
         extra, source = (), GIVEN
         if radius is not None:
@@ -179,5 +212,9 @@ class Gold(DispersiveMaterial):
                 f"the bulk ε with the surface damping of a sphere of R = {radius * 1e3:g} nm, A = {surface_damping:g} "
                 "(Berciaud et al., Nano Lett. 5, 515 (2005): ħΩ_p 9.0 eV, ħγ₀ 70 meV, v_F 1.4 nm/fs)"
             )
-        self._build(wavelength, thermal, permittivity, extra, source)
+        constants, tensors = self._solid(mechanics, film_stress)
+        self._build(wavelength, thermal, permittivity, extra + constants, source, **tensors)
         self.radius = radius
+
+    def _expansion(self) -> tuple[Callable, str]:
+        return GOLD_EXPANSION.alpha("Au"), TPRC_METALS
