@@ -70,6 +70,41 @@ def test_a_release_on_a_prestress_releases_only_the_new_strain():
         mechanics.release(model, temperature=DELTA_T, quiet=True)
 
 
+def test_a_heated_solid_takes_its_expansion_from_its_curve_and_one_without_any_is_refused():
+    """α(T) as a tensor: a clamped box carries -C : α ΔT, with α that of each axis; without an α the release raises
+    (it gave no stress, silently)."""
+
+    def alpha(T):
+        return np.outer(np.ones_like(T), [1e-6, 2e-6, 3e-6, 0, 0, 0])
+
+    model = box_model("outer")
+    constants = dict(E=70e9, nu=0.3, rho=2700, thermal=ThermalConstants(1.0, 700.0))
+    layer = model.materials["si"] = Isotropic("layer", thermal_expansion=alpha, **constants)
+    released = mechanics.release(model, order=2, temperature=DELTA_T, quiet=True)
+    expected = -DELTA_T * (layer.stiffness @ alpha(np.array([293.15]))[0])
+    assert released.stress_at((0.2, 0.15, 0.1)) == pytest.approx(expected, abs=1e-9 * abs(expected[0]))
+    model.materials["si"] = Isotropic("layer", **constants)
+    with pytest.raises(ValueError, match="expansion of layer is not known"):
+        mechanics.release(model, order=2, temperature=DELTA_T, quiet=True)
+
+
+def test_along_a_curve_without_an_expansion_the_strain_is_that_of_the_materials_own_curve():
+    """k follows a curve that gives no α: the strain is the integral of the material's α(T); without one, only what
+    needs α raises."""
+    from phofo_sim.physics.thermal.curves import ThermalCurve
+
+    def constants(T):
+        return ThermalConstants(1.0 + 0.01 * (T - 300), 700.0, temperature=T, curve=constants)
+
+    solid = dict(E=70e9, nu=0.3, rho=2700, thermal=constants(300.0))
+    curve = ThermalCurve(Isotropic("glass", thermal_expansion=lambda T: 1e-9 * T, **solid), 300.0, 400.0)
+    assert curve.strain(360.0) == pytest.approx(1e-9 * (360.0**2 - 300.0**2) / 2, rel=1e-9)
+    curve = ThermalCurve(Isotropic("glass", **solid), 300.0, 400.0)
+    assert curve.k(350.0) == pytest.approx(1.5)
+    with pytest.raises(ValueError, match="expansion of glass is not known"):
+        curve.strain  # noqa: B018
+
+
 # --------------------------------------------------------------------- a cooled string, as a beam under tension
 
 LENGTH, WIDTH, THICKNESS = 10.0, 0.2, 0.1  # µm: the string of test_prestress.py

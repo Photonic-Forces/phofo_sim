@@ -85,8 +85,10 @@ class ThermalConstants:
         The thermal conductivity k, in W/(m K).
     heat_capacity : float
         The heat capacity c_p per mass, in J/(kg K); the heat equation uses ρ c_p.
-    expansion : float, default 0.0
-        The linear thermal expansion coefficient α, in 1/K (the thermal strain is α T I).
+    expansion : float, optional
+        The linear thermal expansion coefficient α, in 1/K (the thermal strain is α T I); 0 for a material that does
+        not expand. None (default): not given. What needs it then takes the material's α(T)
+        (``Material.thermal_expansion``), and raises if there is none (`Material.heating_expansion`).
     dn_dT : float, default 0.0
         The thermo-optic coefficient, in 1/K (dε/dT = 2 n dn/dT).
     density : float, optional
@@ -108,7 +110,7 @@ class ThermalConstants:
 
     conductivity: float
     heat_capacity: float
-    expansion: float = 0.0
+    expansion: float | None = None
     dn_dT: float = 0.0
     density: float | None = None
     name: str = "given"
@@ -151,7 +153,8 @@ class ThermalConstants:
         Returns
         -------
         conductivity, heat_capacity, expansion, dn_dT : ndarray of float
-            The conductivity k, heat capacity c_p, expansion α and dn/dT at each temperature.
+            The conductivity k, heat capacity c_p, expansion α (NaN where it is not given) and dn/dT at each
+            temperature.
         density : ndarray of float
             The density of each set, NaN where it has none of its own (the material's then).
         """
@@ -211,15 +214,20 @@ class ThermalConstants:
         -------
         list of Constant
             The conductivity, heat capacity, expansion and dn/dT, and the density if this set has its own, each
-            with its unit and with the name and source of this set as its source; an expansion or dn/dT of 0 is
-            the default, not a value of the source, and says so.
+            with its unit and with the name and source of this set as its source; an expansion that is not given,
+            or a dn/dT of 0 (the default, not a value of the source), says so.
         """
         source = f"{self.name}: {self.source}"
         unset = f"{self.name}: not set (0, the default)"
+        expansion = (
+            Constant("thermal expansion α", "not set", "", f"{self.name}: not given")
+            if self.expansion is None
+            else Constant("thermal expansion α", self.expansion, "1/K", source)
+        )
         rows = [
             Constant("thermal conductivity", self.conductivity, "W/(m K)", source),
             Constant("heat capacity c_p", self.heat_capacity, "J/(kg K)", source),
-            Constant("thermal expansion α", self.expansion, "1/K", source if self.expansion else unset),
+            expansion,
             Constant("dn/dT", self.dn_dT, "1/K", source if self.dn_dT else unset),
         ]
         if self.density is not None:
@@ -314,7 +322,8 @@ class Material:
         α(T): the linear thermal expansion coefficient in 1/K as a function of the temperature in K (an array in,
         an array out), over the whole range a cooldown spans, for its stress (``mechanics.Cooldown``). Unlike
         ``thermal.expansion`` (α at one temperature, with the heat-flow constants) it needs no conductivity, and
-        heat does not flow in the material for it. None: not known; a cooldown then refuses the material.
+        heat does not flow in the material for it. Heating uses it too where ``thermal.expansion`` is not given
+        (`heating_expansion`). None: not known; a cooldown then refuses the material.
 
     Attributes
     ----------
@@ -436,6 +445,36 @@ class Material:
             return None
         rho = self.thermal.density if self.thermal.density is not None else self.density
         return rho * self.thermal.heat_capacity
+
+    def heating_expansion(self) -> NDArray[np.floating]:
+        """α at the bath temperature, for the strain of heating: the thermal set's, or else that of α(T).
+
+        ``thermal.expansion`` where it is given (0 too); otherwise `thermal_expansion` at ``thermal.temperature``, or at
+        293.15 K for a set that has no temperature.
+
+        Returns
+        -------
+        ndarray of float, shape (6,)
+            The tensor components xx, yy, zz, yz, xz, xy of α, in 1/K: the same three on the diagonal and no shear for an
+            isotropic α.
+
+        Raises
+        ------
+        ValueError
+            If the material has neither: an expansion that is not known is not 0.
+        """
+        given = None if self.thermal is None else self.thermal.expansion
+        if given is not None:
+            return given * np.array([1, 1, 1, 0, 0, 0.0])
+        if self.thermal_expansion is None:
+            raise ValueError(
+                f"The thermal expansion of {self.name} is not known, so neither is its strain when heated. Give it "
+                "one: ThermalConstants(..., expansion=...) in 1/K (0 for none), or Material(thermal_expansion=...), a "
+                "function of T in K."
+            )
+        temperature = None if self.thermal is None else self.thermal.temperature
+        at = np.array([ROOM_TEMPERATURE if temperature is None else temperature], dtype=float)
+        return expansion_tensor(self.thermal_expansion, at)[0]
 
     def summary(self) -> None:
         """Print every constant of this material with its value, unit and source."""
@@ -920,6 +959,36 @@ def tprc_fit(coefficients: Sequence[float], origin: float = 0.0) -> Callable[[Ar
     """
     polynomial = np.polynomial.Polynomial(coefficients)
     return lambda T: (polynomial(np.asarray(T, dtype=float) - origin) - polynomial(ROOM_TEMPERATURE - origin)) / 100
+
+
+def expansion_tensor(
+    alpha: Callable[[NDArray[np.floating]], ArrayLike], T: NDArray[np.floating]
+) -> NDArray[np.floating]:
+    """α(T) as tensor components (xx, yy, zz, yz, xz, xy) at each T: an isotropic α on the diagonal.
+
+    Parameters
+    ----------
+    alpha : callable
+        α(T) in 1/K: an array of the shape of `T` (isotropic), or of shape (len(T), 6).
+    T : ndarray of float
+        The temperatures, in K.
+
+    Returns
+    -------
+    ndarray of float, shape (len(T), 6)
+        The tensor components.
+
+    Raises
+    ------
+    ValueError
+        If α(T) has another shape.
+    """
+    values = np.asarray(alpha(T), dtype=float)
+    if values.shape == T.shape:
+        return values[:, None] * np.array([1, 1, 1, 0, 0, 0.0])
+    if values.shape == (T.size, 6):
+        return values
+    raise ValueError(f"α(T) must give one value or six at each temperature, not an array of shape {values.shape}.")
 
 
 def sampled_strain(

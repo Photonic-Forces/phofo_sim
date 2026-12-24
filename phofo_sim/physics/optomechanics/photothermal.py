@@ -78,7 +78,7 @@ from ngsolve import CF, Conj, LinearForm, TaskManager, dx, grad
 from ...messages import ShowsTable
 from ...solve.eigen.modes import integrate
 from ...units import HBAR
-from ..mechanics.forms import voigt_strain
+from ..mechanics.forms import ENGINEERING_SHEAR, voigt_strain
 from ..problem import pml_set, quadrature_rule
 from .g0 import largest_displacement
 
@@ -89,11 +89,25 @@ if TYPE_CHECKING:
     from ngsolve import CoefficientFunction, FESpace
     from numpy.typing import NDArray
 
+    from ...materials import Material
     from ...mesh.report import MeshReport
     from ...model import Model
     from ...results import CouplingTable, Mode, ModeSet
     from ..thermal.solve import Heating, ThermalModes
     from ..thermal.sources import HeatSource
+
+
+UNIT = np.array([1, 1, 1, 0, 0, 0.0])
+"""The unit tensor in Voigt notation."""
+
+
+def _expansion_stress(material: Material, expansion: NDArray[np.floating], region: str) -> NDArray[np.floating]:
+    """C : α of a material, Voigt, in Pa/K: its expansion's stress when held. Raises unless it is a pressure, the same
+    along x, y and z without shear, which the volume part of `thermal_force` needs."""
+    stress = np.asarray(material.stiffness) @ (expansion * ENGINEERING_SHEAR)
+    if not np.allclose(stress, stress[0] * UNIT, rtol=1e-5, atol=1e-5 * abs(stress[0])):
+        raise NotImplementedError(f"The volume part needs a cubic or isotropic material (region {region!r}).")
+    return stress
 
 
 def thermal_force(
@@ -136,6 +150,8 @@ def thermal_force(
 
     Raises
     ------
+    ValueError
+        If the expansion of a heated solid is not known (``Material.heating_expansion``).
     NotImplementedError
         If a solid that expands is neither cubic nor isotropic: the volume part needs such a material.
     """
@@ -153,15 +169,15 @@ def thermal_force(
         for region in model.moving_regions():
             material = model.materials[region]
             follows = state is not None and state.follows(region)
-            if material.thermal is None or not (material.thermal.expansion or follows):
+            if material.thermal is None:
                 continue
-            stiffness = np.asarray(material.stiffness)
-            trace = CF(tuple(float(c) for c in stiffness[:3].sum(axis=0))) * strain  # tr(C : S) in Voigt
-            diagonal = stiffness[:3, :3].sum(axis=0)  # C : I, which is (C11 + 2 C12) I for a cubic material
-            if not np.allclose(diagonal, diagonal[0]):
-                raise NotImplementedError(f"The volume part needs a cubic or isotropic material (region {region!r}).")
+            tensor = UNIT if follows else material.heating_expansion()  # along a curve α is isotropic, and below
+            if not np.any(tensor):
+                continue
+            stress = _expansion_stress(material, tensor, region)
+            trace = CF(tuple(float(c) for c in stress)) * strain  # tr(C : S) in Voigt, times α without a curve
             where = mesh.Materials(region)
-            alpha = state.expansion(region) if follows else material.thermal.expansion
+            alpha = state.expansion(region) if follows else 1.0
             gradient = alpha * grad(temperature)
             if follows:  # grad(α(T_s) T) = α grad T + T α'(T_s) grad T_s
                 gradient = gradient + temperature * state.curves[region].dalpha(state.absolute(region)) * grad(
@@ -169,7 +185,7 @@ def thermal_force(
                 )
             total += complex(integrate(alpha * temperature * trace, mesh, order=order, definedon=where))
             # the volume part, -∫ u*·div(C : αT I) = -(C11 + 2 C12) ∫ u*·grad(αT)
-            volume += complex(-integrate(diagonal[0] * (u_conj * gradient), mesh, order=order, definedon=where))
+            volume += complex(-integrate(stress[0] * (u_conj * gradient), mesh, order=order, definedon=where))
         scale = model.mass_factor * 1e-12 / largest_displacement(mesh, mechanical.field)  # µm³ / µm -> m², per x
         return total * scale, volume * scale
 
@@ -473,17 +489,13 @@ def _force_functionals(
         total, volume = LinearForm(space), LinearForm(space)
         for region in model.moving_regions():
             material = model.materials[region]
-            if material.thermal is None or not material.thermal.expansion:
+            if material.thermal is None or not np.any(tensor := material.heating_expansion()):
                 continue
-            stiffness = np.asarray(material.stiffness)
-            trace = CF(tuple(float(c) for c in stiffness[:3].sum(axis=0))) * strain
-            diagonal = stiffness[:3, :3].sum(axis=0)
-            if not np.allclose(diagonal, diagonal[0]):
-                raise NotImplementedError(f"The volume part needs a cubic or isotropic material (region {region!r}).")
+            stress = _expansion_stress(material, tensor, region)
+            trace = CF(tuple(float(c) for c in stress)) * strain
             within = dx(definedon=mesh.Materials(region), intrules=rule)
-            alpha = material.thermal.expansion
-            total += alpha * v * trace * within
-            volume += -diagonal[0] * (u_conj * (alpha * grad(v))) * within
+            total += v * trace * within
+            volume += -float(stress[0]) * (u_conj * grad(v)) * within
         with TaskManager():
             total.Assemble()
             volume.Assemble()

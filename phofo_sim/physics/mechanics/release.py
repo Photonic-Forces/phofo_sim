@@ -144,7 +144,7 @@ from ...linalg.direct import real_symmetry
 from ...linalg.operators import free_dof_indices, shifted_matrix, to_scipy
 from ...messages import ShowsTable, Status, UnstableStructureWarning, warn
 from ..problem import BlochCondition, quadrature_rule
-from .forms import TENSOR_SHEAR, forms, reference_density, voigt_strain
+from .forms import ENGINEERING_SHEAR, TENSOR_SHEAR, forms, reference_density, voigt_strain
 from .nonlinear import green_lagrange, newton
 from .prestress import uniform_stress
 
@@ -988,8 +988,9 @@ def eigenstresses(
     Raises
     ------
     ValueError
-        If a `temperature` is given and the material of a solid region has no thermal constants, or a `cooldown`
-        and it has no α(T) (``Material.thermal_expansion``).
+        If a `temperature` is given and the material of a solid region has no thermal constants or no known
+        expansion (``Material.heating_expansion``), or a `cooldown` and it has no α(T)
+        (``Material.thermal_expansion``).
     """
     initial = {}
     for region in solids:
@@ -1003,11 +1004,13 @@ def eigenstresses(
                     f"A thermal release needs the thermal expansion of every solid; the material of region {region!r} "
                     f"({material.name}) has no thermal constants. Give it a thermal set (Material.thermal)."
                 )
-            row = -(material.stiffness @ np.array([1, 1, 1, 0, 0, 0.0]))  # -C : I
             if state is not None and state.follows(region):
+                row = -(material.stiffness @ np.array([1, 1, 1, 0, 0, 0.0]))  # -C : I
                 parts.append(_stress_cf(row) * state.thermal_strain(region))
-            elif material.thermal.expansion:
-                parts.append(_stress_cf(material.thermal.expansion * row) * temperature.real)
+            else:
+                stress = -(material.stiffness @ (material.heating_expansion() * ENGINEERING_SHEAR))  # -C : α, per K
+                if np.any(stress):
+                    parts.append(_stress_cf(stress) * temperature.real)
         if cooldown is not None:
             stress = cooldown.eigenstress(region, material)
             if np.any(stress):

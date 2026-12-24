@@ -14,6 +14,14 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (24 December 2026) A heated solid whose thermal set gives no expansion α is no longer taken not to
+  expand. `ThermalConstants.expansion` is None by default (was 0.0). `mechanics.release(temperature=...)`, the
+  deformation part of the thermo-optic shift and the photothermal force then take α from the material's α(T)
+  (`Material.thermal_expansion`) at the bath temperature, or along the material's curve; with neither they raise, where
+  they gave no stress without a word: quartz heated by 10 K beside silicon, both clamped, carried 0 MPa. Give
+  `expansion=0.0` for a material that does not expand. A set that gives α is unchanged, to round-off. An α(T) that
+  depends on the direction is taken as such.
+
 - **changes results** (23 December 2026) `driven.ports`: a port's mode keeps its part in the PML. NGSolve 6.2.2608
   evaluates an H(curl) field in a PML as 0 while the PML is set, and the mode was copied onto the model that way. It
   matters where the mode reaches into the PML: a lossless straight guide of 300 x 220 nm silicon (n_eff 1.39 at
