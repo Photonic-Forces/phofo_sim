@@ -8,11 +8,12 @@ thermal data in the package.
 >>> nb = electrode_metal("Nb")                    # E, ν, ρ of polycrystalline niobium at room temperature
 >>> electrode_metal("Al", temperature="4K")       # the moduli extrapolated to 0-4 K
 
-The moduli are those of bulk polycrystals; thin films differ, and each entry says by how much they are known to.
-For a thin electrode on a resonator the mass matters more than the stiffness, and the density is good to 1-2 %
-(but MoRe's: the films are Mo-Re 50/50 or 60/40, by weight or by atom, often not said; Katahara's Mo-29 at.% Re is
-about 44 % Re by weight). An electrode is a region of the metal whose faces are
-named ``electrode<anything>`` (physics/piezo); its permittivity here is 1, which does not matter inside a conductor::
+The moduli are those of bulk polycrystals; thin films differ, and each entry says by how much they are known to. No
+value here was measured on a film: give `electrode_metal` the film's own E (``youngs_modulus``) and stress
+(``film_stress``) where they matter. For a thin electrode on a resonator the mass matters more than the stiffness, and
+the density is good to 1-2 % (but MoRe's: the films are Mo-Re 50/50 or 60/40, by weight or by atom, often not said;
+Katahara's Mo-29 at.% Re is about 44 % Re by weight). An electrode is a region of the metal whose faces are named
+``electrode<anything>`` (physics/piezo); its permittivity here is 1, which does not matter inside a conductor::
 
     =====  ======  =====  ======  =====================================================================
     metal  E GPa   ν      ρ       film uncertainty and source

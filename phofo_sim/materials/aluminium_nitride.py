@@ -9,6 +9,9 @@ BENCHMARK_DATA.md, "Piezoelectric and electro-optic constants".
   polarization the light has (`n`), the ordinary one by default.
 * No source fixes the sign of r33 against e33 (it depends on the film's polarity, Al- or N-face): no electro-optic
   matrix by default.
+* The elastic constants were fitted to surface waves on films, the index is of bulk crystals. The e33 of a sputtered
+  film falls with the misalignment of its grains, and its stress is not set here: for a film that was measured, give
+  `Material` its own tensors.
 """
 
 from __future__ import annotations

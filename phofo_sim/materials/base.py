@@ -345,7 +345,24 @@ FILM_STRESS_CONSTANT = "film stress before release"
 
 
 class Material:
-    """A material, as the solvers see it.
+    """A material, as the solvers see it: also the class for an anisotropic material of your own.
+
+    Give it your own tensors, already turned into the frame of the simulation (`rotate_voigt` and its siblings in
+    tensors.py turn them; `cut` and `rotation_about` make the rotation). None of them needs any symmetry:
+
+    ===================  =======  =============================================================
+    `stiffness`          6 x 6    C in Pa
+    `photoelastic`       6 x 6    p
+    `piezoelectric`      3 x 6    e in C/m²
+    `dielectric`         3 x 3    the static relative permittivity
+    `electro_optic`      6 x 3    r in m/V
+    `film_stress`        6        σ in Pa, before release
+    `thermal_expansion`  (n, 6)   α(T) in 1/K at n temperatures
+    ===================  =======  =============================================================
+
+    Voigt order xx, yy, zz, yz, xz, xy. Two properties stay isotropic, one number for each material: the optical
+    `permittivity` (one refractive index: give that of the polarization the light has) and the thermal conductivity
+    (`ThermalConstants`). For an isotropic solid `Isotropic` takes E and ν instead.
 
     A region takes part in the mechanics if its material has a stiffness and a density (`is_solid`), and in the
     heat equation if it has thermal constants (`is_thermal`).
@@ -426,6 +443,14 @@ class Material:
         If `thermal` is neither a ThermalConstants nor None.
     ValueError
         If `photoelastic_frame` is neither "fixed" nor "cylindrical".
+
+    Examples
+    --------
+    A crystal with its own stiffness, turned by 30° about z:
+
+    >>> C = trigonal_voigt_matrix(203e9, 53e9, 75e9, 9e9, 245e9, 60e9)
+    >>> R = rotation_about("z", 30.0)
+    >>> crystal = Material("my crystal", permittivity=4.9, density=4700.0, stiffness=rotate_voigt(C, R))
     """
 
     def __init__(
