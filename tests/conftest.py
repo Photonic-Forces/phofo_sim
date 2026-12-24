@@ -11,7 +11,8 @@ workers have one each.
 A plain `pytest` (pyproject.toml: `-n auto --dist loadscope`) runs the default suite on 4 workers, about 45 s on the
 office desktop instead of 2 minutes on one process. Any narrower or heavier run, with test paths, -k or another -m
 (`pytest -m slow`, tests/manual), runs in one process on all 4 threads, one heavy run at a time; `-n 4` asks for
-workers all the same, `-n 0` for none.
+workers all the same, `-n 0` for none. For the slow tests on 16 cores and 16 GB: PHOFO_SIM_TEST_THREADS=12 with
+`-m slow -n 3`; each worker holds up to a few GB.
 """
 
 import os
@@ -40,7 +41,20 @@ SHARED_GROUPS = {
     "test_plotting": "leaky",
     "test_view3d": "leaky",
 }
+HEAT_CASES = "test_heat_and_nanoparticle_benchmarks_pass_at_smoke["  # tests/test_benchmarks.py
 LONGEST_FIRST = [
+    # the slow heat cases, each a group of its own: they share nothing, and in one group they take 25 minutes
+    "duh2020_steady",
+    "baffou2011",
+    "zograf2017",
+    "rouxel2020",
+    "park2012",
+    "duh2020",
+    "mie_absorption-substrate",
+    "panais2024",
+    "heat_interfaces-spheres",
+    "panais2023",
+    "fiedler2025",
     "test_piezo",
     "leaky",
     "test_io",
@@ -62,7 +76,10 @@ def pytest_xdist_auto_num_workers(config):
 
 
 def _group(nodeid):
-    """The group of a test: its file's name without .py, or the group in SHARED_GROUPS that the file is in."""
+    """The group of a test: its file's name without .py, or the group in SHARED_GROUPS that the file is in; a heat case
+    of test_benchmarks.py is a group of its own, by its id."""
+    if HEAT_CASES in nodeid:
+        return nodeid.split(HEAT_CASES, 1)[1].rstrip("]")
     module = nodeid.split("::", 1)[0].rsplit("/", 1)[-1].removesuffix(".py")
     return SHARED_GROUPS.get(module, module)
 
