@@ -44,10 +44,12 @@ import run_reinhardt2016_trampoline as trampoline_script  # noqa: E402
 import run_shin2022_spiderweb as spiderweb_script  # noqa: E402
 from ngsolve import H1, BilinearForm, Conj, FESpace, GridFunction, Integrate, TaskManager, dx, grad  # noqa: E402
 from run_output import start_output  # noqa: E402
+from small_models import STRING  # noqa: E402
 from test_film import EVEN, nitride, quarter  # noqa: E402
-from test_prestress import LENGTH, THICKNESS, WIDTH, beam_dilution, beam_under_tension  # noqa: E402
+from test_prestress import LENGTH, THICKNESS, WIDTH  # noqa: E402
 
 from phofo_sim import units  # noqa: E402
+from phofo_sim.benchmarks import stressed_beam  # noqa: E402
 from phofo_sim.linalg.operators import free_dof_indices, to_scipy  # noqa: E402
 from phofo_sim.physics.mechanics import film  # noqa: E402
 from phofo_sim.physics.problem import EigenProblem  # noqa: E402
@@ -211,15 +213,18 @@ def ribbon():
     stress = released.stress_at((0.5, 0.02))[0]
     kirchhoff = film.solve(sheet, near=20e6, n_modes=3, symmetry=EVEN, prestress=released, quiet=True)
     text = "   ".join(
-        f"{m.frequency.real / beam_under_tension(n, stress) - 1:+.3%}, {m.dilution / beam_dilution(n, stress) - 1:+.2%}"
+        f"{m.frequency.real / stressed_beam.frequency(n, stress, **STRING) - 1:+.3%}, "
+        f"{m.dilution / stressed_beam.dilution(n, stress, **STRING) - 1:+.2%}"
         for m, n in zip(kirchhoff, (1, 3))
     )
     print(f"   {'Kirchhoff, order 3':24} {text}")
     for order in (1, 2, 3):
         modes = solve(sheet, EVEN, order=order, prestress=released, near=20e6, n_modes=3)
         text = "   ".join(
-            f"{m['f'] / beam_under_tension(n, stress) - 1:+.3%}, {m['dilution'] / beam_dilution(n, stress) - 1:+.2%} "
-            f"(by the formula on w {m['dilution_from_w'] / beam_dilution(n, stress) - 1:+.2%}; shear {m['shear_share']:.1%})"
+            f"{m['f'] / stressed_beam.frequency(n, stress, **STRING) - 1:+.3%}, "
+            f"{m['dilution'] / stressed_beam.dilution(n, stress, **STRING) - 1:+.2%} "
+            f"(by the formula on w {m['dilution_from_w'] / stressed_beam.dilution(n, stress, **STRING) - 1:+.2%}; "
+            f"shear {m['shear_share']:.1%})"
             for m, n in zip(modes, (1, 3))
         )
         print(f"   {f'Mindlin, order {order + 1} / {order}':24} {text}")

@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # validation/: run
 
 from conftest import BREATHING, three_holes  # noqa: E402  (it also puts the package on the path)
 from run_output import start_output  # noqa: E402
+from small_models import STRING  # noqa: E402
 from test_prestress import (  # noqa: E402
     FILM,
     LENGTH,
@@ -43,13 +44,12 @@ from test_prestress import (  # noqa: E402
     WIDTH,
     E,
     beam,
-    beam_dilution,
-    beam_under_tension,
 )
 
 import phofo_sim as ps  # noqa: E402
 from phofo_sim import bloch, mechanics  # noqa: E402
 from phofo_sim import mesh as meshing  # noqa: E402
+from phofo_sim.benchmarks import stressed_beam  # noqa: E402
 from phofo_sim.geom import nanobeam  # noqa: E402
 from phofo_sim.geom import primitives as P  # noqa: E402
 from phofo_sim.materials import Isotropic, Silicon  # noqa: E402
@@ -78,11 +78,12 @@ def string():
         )
         columns = []
         for mode, n in zip(modes, (1, 3, 5)):
-            exact, dilution = beam_under_tension(n, stress[0]), mode.diagnostics["dilution"]
+            exact, dilution = stressed_beam.frequency(n, stress[0], **STRING), mode.diagnostics["dilution"]
             closed = 1 / (2 * small + np.pi**2 * n**2 * small**2)
             columns.append(
                 f"{mode.frequency.real / 1e6:>12.4f} {mode.frequency.real / exact - 1:>+8.3%} {dilution:>7.4f} "
-                f"{dilution / beam_dilution(n, stress[0]) - 1:>+8.2%} {dilution / closed - 1:>+10.1%}       "
+                f"{dilution / stressed_beam.dilution(n, stress[0], **STRING) - 1:>+8.2%} "
+                f"{dilution / closed - 1:>+10.1%}       "
             )
         print(
             f"   {order:>5} {size:>5} {released.info['unknowns']:>8,} {stress[0] / 1e6:>9.2f} "

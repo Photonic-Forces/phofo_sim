@@ -26,9 +26,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # validation/: run
 
 import conftest  # noqa: E402, F401  (it puts the package on the path)
 from run_output import start_output  # noqa: E402
+from small_models import STRING  # noqa: E402
 from test_film import EVEN, nitride, quarter  # noqa: E402
-from test_prestress import FILM, LENGTH, NU, RHO, THICKNESS, WIDTH, E, beam_dilution, beam_under_tension  # noqa: E402
+from test_prestress import FILM, LENGTH, NU, RHO, THICKNESS, WIDTH, E  # noqa: E402
 
+from phofo_sim.benchmarks import stressed_beam  # noqa: E402
 from phofo_sim.physics.mechanics import film  # noqa: E402
 
 SOLID = {1: (29.3889, 7.478), 3: (95.9758, 3.570), 5: (182.322, 2.198)}  # the string as a solid, order 3: MHz, D_Q
@@ -60,8 +62,9 @@ def ribbon():
             sheet, near=20e6, n_modes=4, symmetry=EVEN, order=order, prestress=released, penalty=penalty, quiet=True
         )
         columns = [
-            f"{mode.frequency.real / 1e6:>12.4f} {mode.frequency.real / beam_under_tension(n, stress) - 1:>+8.3%} "
-            f"{mode.dilution:>7.3f} {mode.dilution / beam_dilution(n, stress) - 1:>+8.2%}"
+            f"{mode.frequency.real / 1e6:>12.4f} "
+            f"{mode.frequency.real / stressed_beam.frequency(n, stress, **STRING) - 1:>+8.3%} "
+            f"{mode.dilution:>7.3f} {mode.dilution / stressed_beam.dilution(n, stress, **STRING) - 1:>+8.2%}"
             for mode, n in zip(modes, (1, 3, 5))
         ]
         at_clamp = f"{sheet.boundary_layer() / 2:.3f}" if clamp is None else f"{clamp:.3f}"
