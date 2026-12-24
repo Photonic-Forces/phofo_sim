@@ -14,6 +14,16 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (24 December 2026) `Gold`, `Aluminium`, `FusedSilica`, `Sapphire` and `SiliconNitride` are solids:
+  they have E and ν (sapphire its stiffness) beside their light and heat, where only the separate `electrode_metal`,
+  `thermal_oxide` and `sapphire_crystal` had them. A region of one now moves in the mechanics, is clamped on its `outer`
+  faces, and in the heat equation those faces are held at the bath by default, as silicon's are (they were insulated
+  unless named in `fixed=`). `mechanics=None` gives the material as it was. g0 raises for such a region if it moves, as
+  for any solid without photoelastic constants: leave it out with `photoelastic_regions`. They expand when heated, by
+  their α(T); `SiliconNitride` by 1.36e-6 1/K. One density each, for heat and for mechanics: silica 2201 kg/m³ in the
+  heat equation (was 2200), sapphire 3986 (3980), quartz 2648 in both (2649; its waves are 1.9e-4 faster).
+  `electrode_metal`, `thermal_oxide` and `sapphire_crystal` keep their numbers.
+
 - **changes results** (24 December 2026) A heated solid whose thermal set gives no expansion α is no longer taken not to
   expand. `ThermalConstants.expansion` is None by default (was 0.0). `mechanics.release(temperature=...)`, the
   deformation part of the thermo-optic shift and the photothermal force then take α from the material's α(T)

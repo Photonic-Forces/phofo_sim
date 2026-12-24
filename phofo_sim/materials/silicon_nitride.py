@@ -5,9 +5,8 @@
 >>> own = SiliconNitride(mechanics=ElasticConstants(240e9, 0.25), expansion=2.3e-6)
 
 Every constant here is a film's, and no two films agree: the gas ratio, the deposition temperature, the stress and the
-thickness all change them. E of silicon nitride films is reported from 86 to 373 GPa
-(Edwards et al. 2004, Table 2). Take the defaults for a
-first estimate, and give your own film's values where a result depends on them.
+thickness all change them. E of silicon nitride films is reported from 86 to 373 GPa (Edwards et al. 2004, Table 2).
+Take the defaults for a first estimate, and give your own film's values where a result depends on them.
 
 BENCHMARK_DATA.md, "Materials for heat in time and nanoparticles", compares the values with the papers'.
 """
