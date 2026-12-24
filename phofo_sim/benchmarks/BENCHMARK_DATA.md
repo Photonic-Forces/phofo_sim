@@ -741,12 +741,13 @@ Two sets follow their curve in T (read December 2026, the sources in hand):
 
 #### Silicon nitride films: elastic constants and expansion (24 December 2026)
 
-What `SiliconNitride` has, and how far it holds. Both elastic sets were read in the abstracts only, not in the papers.
+What `SiliconNitride` has, and how far it holds. The two elastic sets are of low-stress films 0.3 to 0.5 µm thick, not of
+the thin stoichiometric films with about 1 GPa of stress that strings and membranes are made of.
 
 | Quantity | Value | Source and film |
 | --- | --- | --- |
-| E, ν (`"reference"`) | 255 ± 5 GPa, 0.23 ± 0.02 | Edwards, Coles & Sharpe, [Exp. Mech. 44, 49 (2004)](https://doi.org/10.1007/BF02427976): LPCVD, their tensile tests (257 ± 5 GPa) with earlier data; bulge tests 258 ± 1 GPa. Thickness and stress not in the abstract |
-| E, ν (`"vlassak1992"`) | 222 ± 3 GPa, 0.28 ± 0.05 | Vlassak & Nix, [J. Mater. Res. 7, 3242 (1992)](https://doi.org/10.1557/JMR.1992.3242): LPCVD, stressed by 120-150 MPa, bulge test. Thickness not in the abstract |
+| E, ν (`"reference"`) | 255 ± 5 GPa, 0.23 ± 0.02 | Edwards, Coles & Sharpe, [Exp. Mech. 44, 49 (2004)](https://doi.org/10.1007/BF02427976), Table 4: low-stress LPCVD film of MCNC (the MUMPs process), 0.5 µm thick; tensile tests, 21 for E and 18 for ν, standard deviations. Table 5, one set of wafers: tensile 257 ± 5 GPa, bulge 258 ± 1 GPa, residual stress 114-130 MPa. Their Table 2 lists 86 to 373 GPa in the literature |
+| E, ν (`"vlassak1992"`) | 222 ± 3 GPa, 0.28 ± 0.05 | Vlassak & Nix, [J. Mater. Res. 7, 3242 (1992)](https://doi.org/10.1557/JMR.1992.3242): LPCVD at 785 °C and 300 mTorr, dichlorosilane to ammonia 5.2:1, 290 nm thick, residual stress 124 ± 14 MPa (square membranes) and 147 ± 25 MPa (rectangular); bulge test. Nanoindentation of the same film: 216 ± 10 GPa |
 | α | 1.36e-6 1/K [derived: mean] | Kanellopulos et al., [Nano Lett. (2024)](https://doi.org/10.1021/acs.nanolett.4c02902), arXiv 2406.14222, Table 1: 1.45, 1.28, 1.06, 1.51, 1.29, 1.55e-6 for LPCVD films stressed by 174, 275, 370, 775, 815, 834 MPa; strings on silicon warmed by 0-10 K, α_Si 2.6e-6; no uncertainty given |
 
 The E of the same six films is 173 to 243 GPa in that paper. Eichenfield et al. 2009 take α = 3.3e-6.

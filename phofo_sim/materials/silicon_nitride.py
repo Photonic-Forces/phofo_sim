@@ -5,7 +5,8 @@
 >>> own = SiliconNitride(mechanics=ElasticConstants(240e9, 0.25), expansion=2.3e-6)
 
 Every constant here is a film's, and no two films agree: the gas ratio, the deposition temperature, the stress and the
-thickness all change them. E of silicon nitride films is reported from about 160 to 370 GPa. Take the defaults for a
+thickness all change them. E of silicon nitride films is reported from 86 to 373 GPa
+(Edwards et al. 2004, Table 2). Take the defaults for a
 first estimate, and give your own film's values where a result depends on them.
 
 BENCHMARK_DATA.md, "Materials for heat in time and nanoparticles", compares the values with the papers'.
@@ -37,19 +38,18 @@ SILICON_NITRIDE_ELASTIC_SETS = named_sets(
         255e9,
         0.23,
         "reference",
-        "Edwards, Coles & Sharpe, Exp. Mech. 44, 49 (2004), doi 10.1007/BF02427976: LPCVD film, their tensile "
-        "tests with earlier data, 255 ± 5 GPa and 0.23 ± 0.02; their bulge tests: 258 ± 1 GPa (from the abstract; the "
-        "full text was not read)",
+        "Edwards, Coles & Sharpe, Exp. Mech. 44, 49 (2004), doi 10.1007/BF02427976, Table 4: low-stress LPCVD film "
+        "(MCNC), 0.5 µm thick, tensile tests: 255 ± 5 GPa (21 tests), 0.23 ± 0.02 (18), standard deviations",
     ),
     ElasticConstants(
         222e9,
         0.28,
         "vlassak1992",
-        "Vlassak & Nix, J. Mater. Res. 7, 3242 (1992): LPCVD film stressed by 120-150 MPa, bulge test, 222 ± 3 GPa "
-        "and 0.28 ± 0.05 (from the abstract; the full text was not read)",
+        "Vlassak & Nix, J. Mater. Res. 7, 3242 (1992), doi 10.1557/JMR.1992.3242: LPCVD film (785 °C, dichlorosilane "
+        "to ammonia 5.2:1), 290 nm thick, stressed by 120-150 MPa, bulge test: 222 ± 3 GPa, 0.28 ± 0.05",
     ),
 )
-"""Silicon nitride's elastic sets, each one laboratory's films at room temperature."""
+"""Silicon nitride's elastic sets, each one laboratory's low-stress films at room temperature."""
 _NITRIDE_REFERENCE = ThermalConstants(
     3.0,
     800.0,
@@ -108,9 +108,10 @@ class SiliconNitride(DispersiveSolid):
 
     * the index: a film 340 nm thick (Luke et al. 2015);
     * k, c_p and ρ: LPCVD films 50-100 nm thick, k in the plane (2.5 instead of 3 W/(m K) for a 50 nm low-stress film);
-    * E and ν: LPCVD films, 255 ± 5 GPa and 0.23 ± 0.02, known here from the paper's abstract only, so their thickness
-      and stress are not recorded; another laboratory's film, stressed by 120-150 MPa, has 222 ± 3 GPa and 0.28 ± 0.05
-      (``"vlassak1992"``, from its abstract too);
+    * E and ν: low-stress LPCVD films, neither thin nor highly stressed: 255 ± 5 GPa and 0.23 ± 0.02 for one 0.5 µm
+      thick, with 114-130 MPa in it (Edwards et al. 2004), and 222 ± 3 GPa and 0.28 ± 0.05 for one 290 nm thick, with
+      120-150 MPa (``"vlassak1992"``). A stoichiometric film with about 1 GPa of stress, as in strings and membranes, is
+      another film: papers on those often take 250 GPa and 0.23;
     * α: six LPCVD strings stressed by 174-834 MPa, 1.06 to 1.55e-6/K, warmed by 10 K at most
       (`SILICON_NITRIDE_EXPANSION`). It holds near room temperature; a cooldown refuses it;
     * the density is 3000 kg/m³; stoichiometric films are often taken as 3100-3200, which lowers a string's
