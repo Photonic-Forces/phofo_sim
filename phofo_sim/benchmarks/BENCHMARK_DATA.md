@@ -694,7 +694,7 @@ or of Liu & Asheghi, Appl. Phys. Lett. 84, 3819 (2004), [doi 10.1063/1.1741039](
 
 ### Materials for heat in time and nanoparticles (11 December 2026)
 
-The materials of the heat-in-time and nanoparticle cases (Part 6), as classes in `materials/photothermal.py`
+The materials of the heat-in-time and nanoparticle cases (Part 6), as classes in `materials/`, a file each
 (`Gold`, `Aluminium`, `Water`, `Glycerol`, `FusedSilica`, `Quartz`, `Sapphire`, `CalciumFluoride`,
 `SiliconNitride`), with silicon in the visible added to `Silicon` (Green 2008; Duh 2020's n(T), k(T) at 561 nm).
 Each has a **reference** thermal set (a handbook, a measurement or a manufacturer's data sheet, read at its source
@@ -732,12 +732,25 @@ Two sets follow their curve in T (read December 2026, the sources in hand):
 | Gold | 317 | 19320 | 129.06 | k: Ho, Powell & Liley, [J. Phys. Chem. Ref. Data 1, 279 (1972)](https://doi.org/10.1063/1.3253100), p. 340, recommended at 300 K, ±2% (3.18 at 298.2 K); ρ: NIST X-Ray Mass Attenuation Coefficients (Hubbell & Seltzer, NIST SRD 126), Table 1 (19.32 g/cm³); c_p: 25.42 J/(mol K) at 298.15 K (NBS Tech. Note 270, via WebElements) [derived 129.06] | Baffou 2011 (Table I): 317, 19320, 129; Hu & Hartland 2002: 317, 19300, 129; Ekici 2008: 320; Setoura 2013 (Table S1): 314; Rouxel 2020: 317, ρc_p 2.5 MJ/(m³ K); Panais 2023/2024: 317, 2.49; Park 2012: ρc_p 2.48. All within 1% of the reference [derived: 19300 × 129 = 2.49 MJ/(m³ K)] |
 | Water | 0.60627 | 997.09 | 4181.4 | NIST Chemistry WebBook (IAPWS), 298.00 K, 0.101325 MPa (293 K: 0.59775, 998.24, 4184.2; 300 K: 0.60950, 996.56, 4180.6) | Baffou: 0.60, 1000, 4187; Hu & Hartland: 0.611, 1000, 4180; Ekici: 0.61, 1000, 4184; Setoura, Zograf, Russo: 0.6. Within 1% |
 | Glycerol | 0.28311 | 1261 | 2377 | k: Berger Bioucas, Koller & Fröba, [Int. J. Thermophys. 45, 52 (2024)](https://doi.org/10.1007/s10765-024-03347-x), Table 1, 298.15 K (282.92 ± 6.36 mW/(m K) at 293.15 K); c_p: 218.9 J/(mol K) at 298.15 K (Bastos 1988, NIST WebBook; the same table has 221.9, Murthy 1977); ρ: Engineering ToolBox, 25 °C | Setoura: 0.28 |
-| Fused silica | 1.38 | 2200 | 772 | Heraeus Suprasil data sheet: 1.38 at 20 °C (1.46 at 100 °C), mean c_p 0-100 °C, 2.20 g/cm³; Corning HPFS 7980 (2014 sheet): 1.38, 770, 2.20 (another Corning 7980 sheet: 1.30) | Zograf 2017: 0.8; Setoura: 1.0; Barella 2021: 1 (p. 14); Russo 2026: 1.38; Panais 2023: 1.4, ρc_p 1.59 MJ/(m³ K) [derived c_p 723 at 2200]. k spreads by 1.7 times |
-| Crystalline quartz | 8.72 | 2649 | 744 | k: √(k∥ k⊥) of 11.7 and 6.5 at 293 K (Korth Kristalle; Crystran: 10.7 and 6.2 at 323 K); ρ: Crystran 2.649 g/cm³; c_p: Korth 744 (Crystran 710, citing Micheli 1902) | Duh 2020 (Table 1): 2648, 739, k "1.29-11.52" as a function of T (the 1.29 is the k of fused silica, not of quartz); Park 2012's quartz constants are never used in their model |
-| Sapphire | 34.0 | 3980 | 779 | k: √(k∥ k⊥) of 35.1 and 33.0 at 300 K (Alkor data sheet, Korth); c_p: Ditmars et al., [J. Res. NBS 87, 159 (1982)](https://doi.org/10.6028/jres.087.012), SRM 720, at 300 K (775 at 298.15 K; NIST SCD Z00629); ρ: 3.98 g/cm³ (Alkor; NIST SCD Z00625). Other sheets: Crystran 27.21 (no axis), Valley Design 25.8 ∥ / 23.0 ⊥ at 23 °C, Kyocera 42 at 20 °C | Setoura: 42; Rouxel 2020 and Panais 2023: 25, ρc_p 3.1 MJ/(m³ K) [derived c_p 779 at 3980: the reference]; Barella: "~20". k spreads from 20 to 42: the data sheets themselves span 23-42 |
+| Fused silica | 1.38 | 2201 | 772 | Heraeus Suprasil data sheet: 1.38 at 20 °C (1.46 at 100 °C), mean c_p 0-100 °C, 2.20 g/cm³; ρ: Corning HPFS 7980, 2.201 g/cm³, as its elastic constants; Corning HPFS 7980 (2014 sheet): 1.38, 770, 2.20 (another Corning 7980 sheet: 1.30) | Zograf 2017: 0.8; Setoura: 1.0; Barella 2021: 1 (p. 14); Russo 2026: 1.38; Panais 2023: 1.4, ρc_p 1.59 MJ/(m³ K) [derived c_p 723 at 2200]. k spreads by 1.7 times |
+| Crystalline quartz | 8.72 | 2648 | 744 | k: √(k∥ k⊥) of 11.7 and 6.5 at 293 K (Korth Kristalle; Crystran: 10.7 and 6.2 at 323 K); ρ: 2648.22 kg/m³ at 25 °C (IEEE UFFC; Crystran 2.649 g/cm³); c_p: Korth 744 (Crystran 710, citing Micheli 1902) | Duh 2020 (Table 1): 2648, 739, k "1.29-11.52" as a function of T (the 1.29 is the k of fused silica, not of quartz); Park 2012's quartz constants are never used in their model |
+| Sapphire | 34.0 | 3986 | 779 | k: √(k∥ k⊥) of 35.1 and 33.0 at 300 K (Alkor data sheet, Korth); c_p: Ditmars et al., [J. Res. NBS 87, 159 (1982)](https://doi.org/10.6028/jres.087.012), SRM 720, at 300 K (775 at 298.15 K; NIST SCD Z00629); ρ: 3986 kg/m³, Wachtman et al. 1960, as its elastic constants (3.98 g/cm³: Alkor; NIST SCD Z00625). Other sheets: Crystran 27.21 (no axis), Valley Design 25.8 ∥ / 23.0 ⊥ at 23 °C, Kyocera 42 at 20 °C | Setoura: 42; Rouxel 2020 and Panais 2023: 25, ρc_p 3.1 MJ/(m³ K) [derived c_p 779 at 3980: the reference]; Barella: "~20". k spreads from 20 to 42: the data sheets themselves span 23-42 |
 | CaF₂ | 9.71 | 3180 | 854 | Crystran data sheet (k from Ballard et al., [Rev. Sci. Instrum. 21, 905 (1950)](https://doi.org/10.1063/1.1745460)); Korth the same | Setoura: 9.72 |
 | SiN (LPCVD films) | 3.0 | 3000 | 800 | Ftouni et al., [PRB 92, 125439 (2015)](https://doi.org/10.1103/PhysRevB.92.125439), arXiv 1506.01838: 50-100 nm films at 300 K, k 3 in plane (2.5 for 50 nm low-stress), c 0.8 J/(g K) (Table I), ρ 3 g/cm³ (§II). Their Table I: Mastrangelo 1990 3.2 (c 0.7), Sultan 2009 3.5, Verbridge 2006 3.2, Jain & Goodson 2008 4.5 (c 0.5), Lee & Cahill 1997 cross-plane 0.3-0.7. Bulk ceramic: k 42-122 (NIST SCD Z00588), c_p 709.5 (JANAF N-035, α-Si₃N₄), ρ 3.17 (CVD, Z00032) | Kanellopulos 2025 and Piller 2020: 3, 3000, 700; Fiedler 2025 (Table S1): 32, 3440, 700 ("bulk 3.2 gave unrealistic results"); Panais 2023/2024: 1 (fitted), ρc_p 2.13 MJ/(m³ K). Reported c_p of films 400-800 J/(kg K) (Sultan 2013 cites Zink & Hellman 2004 for 0.4 J/(g K); Ftouni's Table I gives 0.5 to Jain & Goodson) |
 | Aluminium | 237 | 2699 | 897.2 | k: Ho, Powell & Liley 1972, p. 305, 300 K; c_p: NIST-JANAF Al-001, 24.209 J/(mol K) at 298.15 K; ρ: NIST X-Ray Mass Attenuation Coefficients (Hubbell & Seltzer, NIST SRD 126), Table 1 | Piller 2020: 190, 2700, 1100: k 20% below and c_p 23% above the reference (a thin film's k is lower; its c_p is not) |
+
+#### Silicon nitride films: elastic constants and expansion (24 December 2026)
+
+What `SiliconNitride` has, and how far it holds. The two elastic sets are of low-stress films 0.3 to 0.5 µm thick, not of
+the thin stoichiometric films with about 1 GPa of stress that strings and membranes are made of.
+
+| Quantity | Value | Source and film |
+| --- | --- | --- |
+| E, ν (`"reference"`) | 255 ± 5 GPa, 0.23 ± 0.02 | Edwards, Coles & Sharpe, [Exp. Mech. 44, 49 (2004)](https://doi.org/10.1007/BF02427976), Table 4: low-stress LPCVD film of MCNC (the MUMPs process), 0.5 µm thick; tensile tests, 21 for E and 18 for ν, standard deviations. Table 5, one set of wafers: tensile 257 ± 5 GPa, bulge 258 ± 1 GPa, residual stress 114-130 MPa. Their Table 2 lists 86 to 373 GPa in the literature |
+| E, ν (`"vlassak1992"`) | 222 ± 3 GPa, 0.28 ± 0.05 | Vlassak & Nix, [J. Mater. Res. 7, 3242 (1992)](https://doi.org/10.1557/JMR.1992.3242): LPCVD at 785 °C and 300 mTorr, dichlorosilane to ammonia 5.2:1, 290 nm thick, residual stress 124 ± 14 MPa (square membranes) and 147 ± 25 MPa (rectangular); bulge test. Nanoindentation of the same film: 216 ± 10 GPa |
+| α | 1.36e-6 1/K [derived: mean] | Kanellopulos et al., [Nano Lett. (2024)](https://doi.org/10.1021/acs.nanolett.4c02902), arXiv 2406.14222, Table 1: 1.45, 1.28, 1.06, 1.51, 1.29, 1.55e-6 for LPCVD films stressed by 174, 275, 370, 775, 815, 834 MPa; strings on silicon warmed by 0-10 K, α_Si 2.6e-6; no uncertainty given |
+
+The E of the same six films is 173 to 243 GPa in that paper. Eichenfield et al. 2009 take α = 3.3e-6.
 
 Not classes (the solvers have isotropic conductivity only, or the data are missing):
 - **hBN** (Russo 2026: 250 in plane, to 650, and 8 across, 0.6 at 1 nm to 6.9 at 100 nm). Bulk: 420 ± 46 in plane and
@@ -845,7 +858,7 @@ Single-crystal diamond at room temperature, `materials.Diamond` (for [Burek
 
 ### Piezoelectric and electro-optic constants (15 December 2026)
 
-For `materials.GaAs`, `GaP`, `AluminiumNitride` and `LithiumNiobate` (materials/piezoelectric.py) and the benchmarks of
+For `materials.GaAs`, `GaP`, `AluminiumNitride` and `LithiumNiobate` (a file each in materials/) and the benchmarks of
 piezoelectric coupling. Collected on 15 December 2026. Many primary texts were not open from this
 machine (Warner 1967, Kovacs 1990, Nelson & Turner 1968, Arlt & Quadflieg 1968, Berseth 1992): **[abstract]** marks a
 number read in an abstract, **[via X]** one read in a later paper's copy of the table.
@@ -946,8 +959,8 @@ Filters (Academic Press, 2nd ed. 2007). Neither book was read.
     "The Constants of Alpha Quartz" (Ward 1992). The sign follows the axis convention and the handedness.
   - Permittivities from that UFFC page: ε11^T = 39.97e-12 F/m with ε11^S − ε11^T = −0.76 gives ε11^S = 39.21e-12; ε33 is
     41.03e-12 (S = T).
-  - ρ is 2648.22 kg/m³ at 25 °C (UFFC); `Quartz` has the 2649 of its thermal constants (Crystran), which puts the
-    waves 1.5e-4 slower. Laude's Table 5.6 prints e11 with a typo.
+  - ρ is 2648.22 kg/m³ at 25 °C (UFFC); `Quartz` has 2648, for heat too (until 24 December 2026 Crystran's 2649, which
+    put the waves 1.9e-4 slower). Laude's Table 5.6 prints e11 with a typo.
 - **LiNbO3, Warner et al. 1967** (`LithiumNiobate(constants="warner")`) [secondary: Royer Tables 1.6, 1.8].
   - c11 203, c12 53, c13 75, c14 9, c33 245, c44 60 GPa.
   - e15 3.7, e22 2.5, e31 0.2, e33 1.3 C/m².
@@ -5036,4 +5049,4 @@ arXiv (2004.05515).
   2021 show a ring of holes around the drum in their micrographs.
 - **Sapphire's expansion** [read NIST SCD record Z00627: White & Roberts, High Temp.-High Press. 15, 321 (1983)]:
   α along c and in the ab plane, 20 to 1000 K. The record's caution calls them mean coefficients from 293 K; the
-  values are the instantaneous α (`materials.oxide`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).
+  values are the instantaneous α (`materials.sapphire`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).

@@ -40,6 +40,7 @@ instead, looked up once per state.
 from __future__ import annotations
 
 import warnings
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -127,14 +128,8 @@ class ThermalCurve:
         The derivative of k.
     rho_cp : ngsolve.BSpline
         The heat capacity ρ c_p in J/(m³ K).
-    alpha : ngsolve.BSpline
-        The expansion α.
-    dalpha : ngsolve.BSpline
-        The derivative of α.
     dn_dT : ngsolve.BSpline
         The thermo-optic coefficient dn/dT.
-    strain : ngsolve.BSpline
-        The integral ∫ α dT from the bath temperature `base`.
     index : ngsolve.BSpline
         The integral ∫ dn/dT dT from the bath temperature `base`.
     enthalpy : ngsolve.BSpline
@@ -167,25 +162,69 @@ class ThermalCurve:
             )
         own = np.nan if material.density is None else material.density  # (a set without either does not get here)
         rho_cp = np.where(np.isnan(density), own, density) * heat_capacity
-        self.temperatures, self.k_values, self.alpha_values, self.rho_cp_values = temperatures, k, alpha, rho_cp
+        self.temperatures, self.k_values, self.rho_cp_values = temperatures, k, rho_cp
+        self._alpha_given = alpha  # NaN where the curve gives none
         self._pieces = None  # for lookup
 
-        def from_base(rate):
-            integral = np.concatenate([[0.0], np.cumsum((rate[1:] + rate[:-1]) / 2 * np.diff(self.offsets))])
-            return integral - np.interp(0.0, self.offsets, integral)
-
+        from_base, last = self._from_base, self._last
         held = 0.0 if self.held_above else None
-        last = (lambda rate: rate[-1]) if self.held_above else (lambda rate: None)  # noqa: E731
         self.k = spline(temperatures, k, slope_above=held)
         self.dk = self.k.Differentiate()
         self.rho_cp = spline(temperatures, rho_cp, slope_above=held)
-        self.alpha = spline(temperatures, alpha, slope_above=held)
-        self.dalpha = self.alpha.Differentiate()
         self.dn_dT = spline(temperatures, dn, slope_above=held)
-        self.strain = spline(temperatures, from_base(alpha), slope_below=alpha[0], slope_above=last(alpha))
         self.index = spline(temperatures, from_base(dn), slope_below=dn[0], slope_above=last(dn))
         self.enthalpy_values = from_base(rho_cp)
         self.enthalpy = spline(temperatures, self.enthalpy_values, slope_below=rho_cp[0], slope_above=last(rho_cp))
+
+    def _from_base(self, rate: NDArray[np.floating]) -> NDArray[np.floating]:
+        """The integral of a sampled constant over the temperature, from the bath (trapezoid sums)."""
+        integral = np.concatenate([[0.0], np.cumsum((rate[1:] + rate[:-1]) / 2 * np.diff(self.offsets))])
+        return integral - np.interp(0.0, self.offsets, integral)
+
+    def _last(self, rate: NDArray[np.floating]) -> float | None:
+        """The slope of an integral above the samples: the constant held there, or None (along the last piece)."""
+        return rate[-1] if self.held_above else None
+
+    # The expansion is made when it is first asked for: a heat problem does not need it, and it may not be known.
+
+    @cached_property
+    def alpha_values(self) -> NDArray[np.floating]:
+        """α at the samples: the curve's, or where it gives none, the material's α(T).
+
+        Raises
+        ------
+        ValueError
+            If the material has neither (``Material.heating_expansion``).
+        NotImplementedError
+            If its α(T) depends on the direction.
+        """
+        if not np.any(np.isnan(self._alpha_given)):
+            return self._alpha_given
+        if self.material.thermal_expansion is None:
+            self.material.heating_expansion()  # raises, and says what to give
+        values = np.asarray(self.material.thermal_expansion(self.temperatures), dtype=float)
+        if values.shape != self.temperatures.shape:
+            raise NotImplementedError(
+                f"{self.material.name} follows a curve in temperature and its α(T) depends on the direction; the "
+                "strain along a curve is isotropic. Give ThermalConstants without a curve."
+            )
+        return values
+
+    @cached_property
+    def alpha(self) -> BSpline:
+        """The expansion α."""
+        return spline(self.temperatures, self.alpha_values, slope_above=0.0 if self.held_above else None)
+
+    @cached_property
+    def dalpha(self) -> BSpline:
+        """The derivative of α."""
+        return self.alpha.Differentiate()
+
+    @cached_property
+    def strain(self) -> BSpline:
+        """The integral ∫ α dT from the bath temperature `base`."""
+        alpha = self.alpha_values
+        return spline(self.temperatures, self._from_base(alpha), slope_below=alpha[0], slope_above=self._last(alpha))
 
     def lookup(self, rise: ArrayLike, heat_capacity: bool = True) -> tuple[NDArray[np.floating] | None, ...]:
         """The conductivity, its slope, ρc_p and ∫ ρc_p dT at many rises above the bath at once, from the splines.
@@ -563,6 +602,16 @@ class ThermalState:
         """
         return self._along(region, "rho_cp", self.model.materials[region].volumetric_heat_capacity)
 
+    def _isotropic(self, region: str) -> float:
+        """α of a material without a curve, as one number (``Material.heating_expansion``)."""
+        material = self.model.materials[region]
+        alpha = material.heating_expansion()
+        if np.any(alpha != alpha[0] * np.array([1, 1, 1, 0, 0, 0])):
+            raise NotImplementedError(
+                f"The expansion of {material.name} depends on the direction: take Material.heating_expansion()."
+            )
+        return float(alpha[0])
+
     def expansion(self, region: str) -> CoefficientFunction | float:
         """The expansion α (1/K) at the local temperature: the small-signal expansion.
 
@@ -577,7 +626,7 @@ class ThermalState:
             The curve's α at the local temperature where the region follows a curve, the value at the bath where it
             does not.
         """
-        return self._along(region, "alpha", self.model.materials[region].thermal.expansion)
+        return self.curves[region].alpha(self.absolute(region)) if self.follows(region) else self._isotropic(region)
 
     def thermal_strain(self, region: str) -> CoefficientFunction:
         """The strain of the heating: ∫ α dT from the bath to the local temperature (α ΔT without a curve).
@@ -592,7 +641,9 @@ class ThermalState:
         ngsolve.CoefficientFunction
             The thermal strain.
         """
-        return self._along(region, "strain", self.model.materials[region].thermal.expansion * self.rise)
+        if self.follows(region):
+            return self.curves[region].strain(self.absolute(region))
+        return self._isotropic(region) * self.rise
 
     def dn_dT(self, region: str) -> CoefficientFunction | float:
         """The thermo-optic coefficient dn/dT (1/K) at the local temperature.

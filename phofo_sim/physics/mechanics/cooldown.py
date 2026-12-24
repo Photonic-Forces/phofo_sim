@@ -63,6 +63,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
+from ...materials.expansion import expansion_tensor
 from .forms import ENGINEERING_SHEAR
 
 if TYPE_CHECKING:
@@ -109,19 +110,19 @@ def _silicon(source: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
 
 
 def _sapphire(cut: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.oxide import sapphire_expansion
+    from ...materials.sapphire import sapphire_expansion
 
     return sapphire_expansion(cut)
 
 
 def _silica(glass: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.oxide import silica_expansion
+    from ...materials.silica import silica_expansion
 
     return silica_expansion(glass)
 
 
 def _metal(name: str) -> Callable[[NDArray[np.floating]], ArrayLike]:
-    from ...materials.metals import metal_expansion
+    from ...materials.electrode_metals import metal_expansion
 
     return metal_expansion(name)
 
@@ -283,34 +284,6 @@ class Stage(NamedTuple):
     end: float
     present: tuple[str, ...]
     born: tuple[str, ...]
-
-
-def expansion_tensor(alpha: Callable[[NDArray[np.floating]], ArrayLike], T: NDArray[np.floating]) -> np.ndarray:
-    """α(T) as tensor components (xx, yy, zz, yz, xz, xy) at each T: an isotropic α on the diagonal.
-
-    Parameters
-    ----------
-    alpha : callable
-        α(T) in 1/K: an array of the shape of `T` (isotropic), or of shape (len(T), 6).
-    T : ndarray of float
-        The temperatures, in K.
-
-    Returns
-    -------
-    ndarray of float, shape (len(T), 6)
-        The tensor components.
-
-    Raises
-    ------
-    ValueError
-        If α(T) has another shape.
-    """
-    values = np.asarray(alpha(T), dtype=float)
-    if values.shape == T.shape:
-        return values[:, None] * np.array([1, 1, 1, 0, 0, 0.0])
-    if values.shape == (T.size, 6):
-        return values
-    raise ValueError(f"α(T) must give one value or six at each temperature, not an array of shape {values.shape}.")
 
 
 @dataclass(frozen=True)

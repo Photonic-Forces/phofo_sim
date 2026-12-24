@@ -7,6 +7,12 @@ against an exact answer or against each other (pass/fail), and compares with the
 `heat_in_time/run_heat_in_time.py`; the reference values and where they come from are in [BENCHMARK_DATA.md, Part
 5](../../phofo_sim/benchmarks/BENCHMARK_DATA.md#part-5-photothermal-forces-heat-and-thermo-optics).
 
+**24 December 2026, the materials as solids, one density each.** Office desktop, 4 threads, smoke, before and after:
+setoura2013, zograf2017, rouxel2020, park2012, duh2020, duh2020_steady, ekici2008, panais2023, panais2024, fiedler2025,
+kanellopulos2025, mie_absorption and baffou2011. All pass both times, and no compared value moves by more than 1.1e-5
+(the rod on quartz at 1.5 ns: quartz 2648 for 2649 kg/m³). Each names the faces it holds at the bath (`fixed=`), so none
+needs `mechanics=None`. The full level was not repeated.
+
 ## A particle in a plane wave
 
 **Result: pass against Mie; explained against Barella et al. ([ACS Nano 15, 2458

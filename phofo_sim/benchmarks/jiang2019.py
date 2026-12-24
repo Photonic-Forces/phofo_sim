@@ -146,7 +146,7 @@ def rotation(cut: str, phi: float) -> NDArray[np.floating]:
     Returns
     -------
     ndarray of float, shape (3, 3)
-        As ``materials.piezoelectric.cut``: column j is crystal axis j in the simulation frame.
+        As ``materials.cut``: column j is crystal axis j in the simulation frame.
 
     Raises
     ------
@@ -173,7 +173,7 @@ def photoelastic(cut: str = "y", phi: float = 0.0) -> NDArray[np.floating]:
     ndarray of float, shape (6, 6)
         p in the simulation's axes.
     """
-    from ..materials.piezoelectric import trigonal_photoelastic
+    from ..materials.lithium_niobate import trigonal_photoelastic
     from ..materials.tensors import rotate_voigt
 
     return rotate_voigt(trigonal_photoelastic(ANDRUSHCHAK), rotation(cut, phi))
@@ -195,7 +195,7 @@ def material(cut: str = "y", phi: float = 0.0) -> Material:
         The crystal, without electro-optic constants (their g0 has no electro-optic term).
     """
     from ..materials import LithiumNiobate
-    from ..materials.piezoelectric import trigonal_photoelastic
+    from ..materials.lithium_niobate import trigonal_photoelastic
 
     crystal = LithiumNiobate(
         rotation(cut, phi), n=INDEX, electro_optic=False, photoelastic=trigonal_photoelastic(ANDRUSHCHAK)

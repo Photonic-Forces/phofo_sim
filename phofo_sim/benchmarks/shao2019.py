@@ -124,7 +124,7 @@ def material(polarization: str = "TE", photoelastic: str = "weis_gaylord") -> Ma
         For another `photoelastic`.
     """
     from ..materials import LithiumNiobate, cut
-    from ..materials.piezoelectric import trigonal_photoelastic
+    from ..materials.lithium_niobate import trigonal_photoelastic
 
     if photoelastic not in PHOTOELASTIC:
         raise ValueError(f"photoelastic must be one of {PHOTOELASTIC}, not {photoelastic!r}.")

@@ -29,30 +29,39 @@ section "Silicon material parameters".
 
     Where things are:
 
-    base.py
-        `Constant`, `ThermalConstants`, `Material`, `Vacuum`, `Air`, `Isotropic`: what every material has, and the
-        stress of a film before release.
+    One file per material, named after it:
+
+    air.py, water.py, glycerol.py
+        `Air`, `Water`, `Glycerol`.
     silicon.py
-        `Silicon`, with its temperature- and wavelength-dependent data and their sources.
-    gaas.py
-        `GaAs`, as Balram et al. 2014 simulate it (isotropic or cubic stiffness); Primo 2021 AlGaAs.
-    diamond.py
-        `Diamond`, single-crystal at room temperature (Burek 2016's angle-etched crystals).
-    metals.py
-        `electrode_metal`: Nb, Al, Au, Ti, MoRe as isotropic solids, for electrodes on piezoelectric devices.
-    oxide.py
-        `thermal_oxide`: SiO2 as a solid film, with `silica_expansion`, α(T) for a cooldown; `sapphire_expansion`,
-        sapphire's as a cooldown's substrate; `sapphire_crystal`, sapphire as an elastic substrate that moves.
-    piezoelectric.py
-        `GaP`, `AluminiumNitride`, `LithiumNiobate`, with their piezoelectric and electro-optic constants; `PZT`
-        ceramics for the classic piezoelectric checks; quartz's constants (`quartz_mechanics`, in
-        photothermal's `Quartz`); `cut`, `crystal_z_at` and `rotated_y_cut`, the rotations of crystal cuts.
-    photothermal.py
-        The materials of the photothermal cases: `Gold`, `Aluminium`, `Water`, `Glycerol`, `FusedSilica`,
-        `Quartz`, `Sapphire`, `CalciumFluoride`, `SiliconNitride`, each with ε at a wavelength and named thermal
-        sets (a reference, and each paper's own).
+        `Silicon`, with its temperature- and wavelength-dependent data.
+    gallium_arsenide.py, gallium_phosphide.py, aluminium_nitride.py, lithium_niobate.py, pzt.py, quartz.py
+        `GaAs` (and Primo 2021's AlGaAs), `GaP`, `AluminiumNitride`, `LithiumNiobate`, `PZT`, `Quartz`: the
+        piezoelectric ones.
+    diamond.py, sapphire.py, calcium_fluoride.py
+        `Diamond`, `Sapphire`, `CalciumFluoride`.
+    silica.py, silicon_nitride.py
+        The amorphous films: `FusedSilica` (and `thermal_oxide`), `SiliconNitride`.
+    gold.py, aluminium.py
+        `Gold`, `Aluminium`.
+    electrode_metals.py
+        The elastic constants and α(T) of Nb, Al, Au, Ti and MoRe in one table, and `electrode_metal`, for an electrode
+        that light does not reach.
+
+    What they share:
+
+    base.py
+        `Material` (what every material is: give it your own tensors for one that is not here), `Isotropic`, `Vacuum`,
+        `ThermalConstants`, `Constant`; the stress of a film before release.
+    dispersive.py
+        `DispersiveMaterial`: ε at a wavelength from a dispersion, and named thermal sets (a reference, and each
+        paper's own).
     optical_data.py
-        Their dispersions (and silicon's in the visible), with sources: refractiveindex.info's data.
+        The dispersions, with sources: refractiveindex.info's data.
+    expansion.py
+        α(T) from tables of the length against temperature.
+    crystal_cuts.py
+        `cut`, `crystal_z_at` and `rotated_y_cut`, the rotations of crystal cuts.
     tensors.py
         Voigt matrices and 4th-order tensors: rotation, mirror symmetry.
     waves.py
@@ -61,52 +70,42 @@ section "Silicon material parameters".
 
 from __future__ import annotations
 
+from .air import AIR_THERMAL, AIR_THERMAL_SETS, Air, air_conductivity, air_density, air_heat_capacity, air_thermal
+from .aluminium import ALUMINIUM_ELASTIC_SETS, ALUMINIUM_THERMAL_SETS, Aluminium
+from .aluminium_nitride import AluminiumNitride
 from .base import (
-    AIR_THERMAL,
-    AIR_THERMAL_SETS,
     EPSILON_0,
-    Air,
     Constant,
+    ElasticConstants,
     Isotropic,
     Material,
     ThermalConstants,
     Vacuum,
-    air_conductivity,
-    air_density,
-    air_heat_capacity,
-    air_thermal,
-    expansion_from_strain,
     film_stress_voigt,
     isotropic_stiffness,
 )
+from .calcium_fluoride import CALCIUM_FLUORIDE_THERMAL_SETS, CalciumFluoride
+from .crystal_cuts import crystal_z_at, cut, rotated_y_cut
 from .diamond import DIAMOND_THERMAL, Diamond
-from .gaas import GAAS_THERMAL_SETS, GaAs, algaas_primo2021, lame_to_young
-from .metals import ELECTRODE_METALS, electrode_metal, metal_expansion
+from .electrode_metals import ELECTRODE_METALS, electrode_metal, metal_expansion
+from .expansion import expansion_from_strain
+from .gallium_arsenide import GAAS_THERMAL_SETS, GaAs, algaas_primo2021, lame_to_young
+from .gallium_phosphide import GaP
+from .glycerol import GLYCEROL_THERMAL_SETS, Glycerol
+from .gold import GOLD_ELASTIC_SETS, GOLD_THERMAL_SETS, Gold, gold_surface_damped
+from .lithium_niobate import LithiumNiobate
 from .optical_data import Dispersion
-from .oxide import sapphire_crystal, sapphire_expansion, silica_expansion, thermal_oxide
-from .photothermal import (
-    ALUMINIUM_THERMAL_SETS,
-    CALCIUM_FLUORIDE_THERMAL_SETS,
+from .pzt import PZT
+from .quartz import QUARTZ_THERMAL_SETS, Quartz
+from .sapphire import SAPPHIRE_THERMAL_SETS, Sapphire, sapphire_crystal, sapphire_expansion
+from .silica import (
     FUSED_SILICA_THERMAL_SETS,
-    GLYCEROL_THERMAL_SETS,
-    GOLD_THERMAL_SETS,
-    QUARTZ_THERMAL_SETS,
-    SAPPHIRE_THERMAL_SETS,
-    SILICON_NITRIDE_THERMAL_SETS,
-    WATER_THERMAL_SETS,
-    Aluminium,
-    CalciumFluoride,
+    SILICA_ELASTIC_SETS,
     FusedSilica,
-    Glycerol,
-    Gold,
-    Quartz,
-    Sapphire,
-    SiliconNitride,
-    Water,
     fused_silica_thermal,
-    gold_surface_damped,
+    silica_expansion,
+    thermal_oxide,
 )
-from .piezoelectric import PZT, AluminiumNitride, GaP, LithiumNiobate, crystal_z_at, cut, rotated_y_cut
 from .silicon import (
     PHOTOELASTIC_SETS,
     SILICON_DENSITY,
@@ -125,6 +124,7 @@ from .silicon import (
     silicon_thermal,
     silicon_visible_permittivity,
 )
+from .silicon_nitride import SILICON_NITRIDE_ELASTIC_SETS, SILICON_NITRIDE_THERMAL_SETS, SiliconNitride
 from .tensors import (
     VOIGT_PAIRS,
     cubic_voigt_matrix,
@@ -146,6 +146,7 @@ from .tensors import (
     voigt_to_tensor,
     zincblende_piezoelectric,
 )
+from .water import WATER_THERMAL_SETS, Water
 from .waves import (
     christoffel_matrix,
     fastest_sound_speed,

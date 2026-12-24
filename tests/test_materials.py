@@ -284,8 +284,8 @@ def test_diamond_against_its_sources_and_burek2016s_rotation():
 
 
 def test_cite_names_the_source_of_a_given_value_and_an_unset_constant_says_so():
-    """A paper's value given to a constructor takes its source by name; α = 0 of a set is the default, not a value."""
-    from phofo_sim.materials import FusedSilica, Silicon
+    """A paper's value given to a constructor takes its source by name; an α that a set does not give is not 0."""
+    from phofo_sim.materials import Silicon, Water
 
     silicon = Silicon(stiffness=(166e9, 64e9, 80e9)).cite("(C11, C12, C44)", "Chan et al., APL 101, 081115 (2012)")
     assert [c.source for c in silicon.constants if c.name == "(C11, C12, C44)"] == [
@@ -293,8 +293,30 @@ def test_cite_names_the_source_of_a_given_value_and_an_unset_constant_says_so():
     ]
     with pytest.raises(ValueError, match="no constant"):
         silicon.cite("stiffnesss", "x")
-    alpha = [c for c in FusedSilica().constants if c.name == "thermal expansion α"][0]
-    assert alpha.value == 0 and "not set" in alpha.source
+    alpha = [c for c in Water().constants if c.name == "thermal expansion α"][0]
+    assert alpha.value == "not set" and "not given" in alpha.source
+
+
+def test_the_expansion_of_heating_is_the_sets_or_that_of_the_curve_and_never_a_silent_zero():
+    """ThermalConstants.expansion, 0 too; else α(T) at the set's temperature, or at 293.15 K; else an error."""
+    from phofo_sim.materials import Isotropic, Quartz, ThermalConstants
+
+    def solid(thermal, curve=None):
+        return Isotropic("solid", E=70e9, nu=0.3, rho=2700, thermal=thermal, thermal_expansion=curve)
+
+    def along_z(T):
+        return np.outer(1e-8 * T, [1, 1, 2, 0, 0, 0])
+
+    isotropic = np.array([1, 1, 1, 0, 0, 0])
+    assert np.array_equal(solid(ThermalConstants(1.0, 1.0, 2e-6), along_z).heating_expansion(), 2e-6 * isotropic)
+    assert np.array_equal(solid(ThermalConstants(1.0, 1.0, 0.0), along_z).heating_expansion(), 0 * isotropic)
+    unset = ThermalConstants(1.0, 1.0)
+    assert solid(unset, lambda T: 1e-8 * T).heating_expansion() == pytest.approx(2.9315e-6 * isotropic)
+    warm = ThermalConstants(1.0, 1.0, temperature=400.0)
+    assert solid(warm, along_z).heating_expansion() == pytest.approx(4e-6 * np.array([1, 1, 2, 0, 0, 0]))
+    for unknown in (solid(unset), Quartz()):
+        with pytest.raises(ValueError, match="expansion of .* is not known"):
+            unknown.heating_expansion()
 
 
 def test_tensors_set_after_construction_are_normalized():

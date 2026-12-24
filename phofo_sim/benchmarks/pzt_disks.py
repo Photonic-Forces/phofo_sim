@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..materials.piezoelectric import PZT_GRADES
+from ..materials.pzt import PZT_GRADES
 from . import BenchmarkReport, Comparison, references
 from .pzt_cube import active_modes, coupled_frequencies
 from .shared import name_octant_faces
