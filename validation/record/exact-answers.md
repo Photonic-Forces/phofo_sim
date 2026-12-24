@@ -915,6 +915,10 @@ equation at smoke:
 - the half-space's speeds within 0.07 % of the published ones, and K² within 0.9 % where the constants are those of
   the published value.
 
+**24 December 2026, quartz's density.** `Quartz` has 2648 kg/m³ again, for its waves and for heat (IEEE UFFC: 2648.22),
+where it had 2649. Its half-space speeds in the table are those of 2648: 3159.86 and 3158.02 m/s (were 3159.26 and
+3157.43). At smoke the errors do not change: 3.6e-5 open, 1.5e-3 in K². The full run was not repeated.
+
 **21 December 2026, the LiNbO3 cuts and quartz at full.** A workstation, 8 threads, 82 s:
 `surface_waves.run("full", cases=["linbo3_yz", "linbo3_128yx", "quartz_st"])`. They had not been run at full since
 the LiNbO3 cases moved to Warner's constants and quartz was added. All pass. The half-space speeds of quartz in the
@@ -933,7 +937,7 @@ below and 2λ of vacuum above the open surface; the shorted surface is a grounde
 | GaAs (001)[100] | 2717.39 | 2717.39 | 0 | (0) | 5.0e-6, 1.6e-7 abs. | 1.6e-8, 1.1e-8 abs. |
 | LiNbO3 YZ (Warner) | 3487.76 | 3403.75 | 4.818% | 3488, 4.8% | 3.5e-5, 1.1e-3 | 6.4e-6, 2.5e-4 |
 | LiNbO3 128° Y-X (Warner) | 3994.80 | 3888.00 | 5.347% | 3992, 5.3% | 6.5e-6, 5.9e-5 | 2.8e-8, 8.1e-7 |
-| ST-X quartz (Bechmann) | 3159.26 | 3157.43 | 0.116% | 3158; 0.11-0.16% | 3.6e-5, 1.5e-3 | 5.0e-6, 4.6e-4 |
+| ST-X quartz (Bechmann) | 3159.86 | 3158.02 | 0.116% | 3158; 0.11-0.16% | 3.6e-5, 1.5e-3 | 5.0e-6, 4.6e-4 |
 
 - Published, GaAs: Aref et al., [arXiv:1506.01631](https://arxiv.org/abs/1506.01631), Table I, after Datta, *Surface Acoustic Wave Devices*
   (Prentice-Hall, 1986, ISBN 0-13-877911-2)
