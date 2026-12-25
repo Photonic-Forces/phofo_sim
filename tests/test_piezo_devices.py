@@ -26,7 +26,9 @@ RUNS = {
     "chiappina-box": (
         "chiappina2023",
         "run_piezo_box",
-        {},
+        # the level's 0.4 µm needs 8.6 GB, more than half of a 16 GB computer (conftest.py's limit); f moves by 0.1%,
+        # g by 2%
+        {"vacuum": 0.35},
         ("g_pe/2π, U_m the whole energy (Eq. 1 literally) (Hz)",),
     ),
     "mirhosseini-cells": (
