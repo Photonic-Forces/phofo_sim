@@ -288,7 +288,8 @@ def show_geometry(
     ports : bool, default True
         Mark each port of a driven problem (``Structure.ports``): its slab shaded (where its guided mode is found,
         as a Bloch mode of the slab), the cut where it launches (solid, named, with the way it launches) and the
-        cut where it measures what leaves (dashed). Launching and measuring happen on those planes.
+        cut where it measures what leaves (dashed). Launching and measuring happen on those planes, within the
+        port's window if it has one.
 
     Returns
     -------
@@ -342,12 +343,18 @@ def show_geometry(
                 along = AXES.index(port.axis)
                 if along not in (a, b):
                     continue
+                port_low, port_high = port.box
+                if not port_low[normal] <= value <= port_high[normal]:
+                    continue
                 span, line = (ax.axvspan, ax.axvline) if along == a else (ax.axhspan, ax.axhline)
-                span(*port.slab, color=PORT_COLOUR, alpha=0.15, linewidth=0)
-                line(port.position, color=PORT_COLOUR, linewidth=1.8)
-                line(port.measuring_cut, color=PORT_COLOUR, linewidth=1.2, linestyle=(0, (4, 2)))
+                across = b if along == a else a  # the port's window across the waveguide, as shares of the axis
+                ends = np.clip([port_low[across], port_high[across]], low[across], high[across])
+                shares = (ends - low[across]) / (high[across] - low[across])
+                span(*port.slab, *shares, color=PORT_COLOUR, alpha=0.15, linewidth=0)
+                line(port.position, *shares, color=PORT_COLOUR, linewidth=1.8)
+                line(port.measuring_cut, *shares, color=PORT_COLOUR, linewidth=1.2, linestyle=(0, (4, 2)))
                 arrow = {(0, 1): "→", (0, -1): "←", (1, 1): "↑", (1, -1): "↓"}[(0 if along == a else 1, port.direction)]
-                where = (port.position, high[b]) if along == a else (high[a], port.position)
+                where = (port.position, ends[1]) if along == a else (ends[1], port.position)
                 ax.annotate(
                     f"{port.name} {arrow}",
                     where,

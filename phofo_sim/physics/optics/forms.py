@@ -178,25 +178,12 @@ def forms(
         check_boundaries_exist(mesh, bloch.boundaries, "periodic condition")
         lists["periodic"] = list(bloch.boundaries)
     check_each_boundary_listed_once(lists, outside_boundaries(mesh), "optical")
-    orientation = pml_orientation(mesh, pml)  # -1 on mirrored PML elements (swept layers), else None
-    sign = 1 if orientation is None else orientation
-    apply_pml(mesh, pml)
     quadrature_order = quadrature_order or 2 * order + 2
-    rule = quadrature_rule(quadrature_order)
 
     # Only PEC is imposed (as fixed unknowns); PMC holds by itself on the boundaries that are not fixed.
     # regions: where the field is defined (default everywhere); beyond them, where the light has died out, none
     space = optical_space(mesh, order, pec, bloch, regions)
-    E, v = space.TnT()  # trial field (the unknown E) and test field
-    permittivity = mesh.MaterialCF({region: material.permittivity for region, material in materials.items()})
-
-    a = BilinearForm(space)
-    a += sign * curl(E) * curl(v) * dx(intrules=rule)
-    m = BilinearForm(space)
-    m += sign * permittivity * E * v * dx(intrules=rule)  # E * v: the plain dot product, no complex conjugate
-    with TaskManager():
-        a.Assemble()
-        m.Assemble()
+    a, m = assembled_forms(space, materials, pml, quadrature_order)
 
     return EigenProblem(
         physics="optics",
@@ -210,3 +197,49 @@ def forms(
         description=f"optics: HCurl order {order}, PEC on {pec}, PMC on {pmc}, PML on {sorted(pml or {})}, "
         f"quadrature order {quadrature_order}" + (", Bloch-periodic" if bloch else ""),
     )
+
+
+def assembled_forms(
+    space: FESpace,
+    materials: Mapping[str, Material],
+    pml: Mapping[str, PML] | None,
+    quadrature_order: int,
+    regions: Sequence[str] | None = None,
+) -> tuple[BilinearForm, BilinearForm]:
+    """The two integrals a and m of the module docstring, assembled on a space of E.
+
+    Parameters
+    ----------
+    space : ngsolve.FESpace
+        The space of E (`optical_space`).
+    materials : dict of str to Material
+        ``{region name: Material}`` for every region of the mesh.
+    pml : dict of str to ngsolve.comp.pml.PML, or None
+        The PML of each region, as for `forms`. It is set on the mesh.
+    quadrature_order : int
+        Integration order.
+    regions : sequence of str, optional
+        The regions to integrate over. Default: all.
+
+    Returns
+    -------
+    tuple of ngsolve.BilinearForm
+        The assembled (a, m).
+    """
+    mesh = space.mesh
+    orientation = pml_orientation(mesh, pml)  # -1 on mirrored PML elements (swept layers), else None
+    sign = 1 if orientation is None else orientation
+    apply_pml(mesh, pml)
+    volume = {"intrules": quadrature_rule(quadrature_order)}
+    if regions is not None:
+        volume["definedon"] = mesh.Materials("|".join(regions))
+    E, v = space.TnT()  # trial field (the unknown E) and test field
+    permittivity = mesh.MaterialCF({region: material.permittivity for region, material in materials.items()})
+    a = BilinearForm(space)
+    a += sign * curl(E) * curl(v) * dx(**volume)
+    m = BilinearForm(space)
+    m += sign * permittivity * E * v * dx(**volume)  # E * v: the plain dot product, no complex conjugate
+    with TaskManager():
+        a.Assemble()
+        m.Assemble()
+    return a, m

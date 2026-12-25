@@ -10,6 +10,11 @@ run_cavity
     AAA from the driven frequencies, must be the eigenmode's (optics.solve of the same model), its peak and
     linewidth those of a single mode coupled to two ports (coupled-mode theory), and the response must decompose
     onto the eigenmode (modal.project, modal.aaa).
+run_windows
+    Ports with a window (ports.add, windows=). The straight waveguide again, its ports cut off WINDOW_MARGIN from the
+    silicon: what vanished for the whole cross-section must still vanish. And two waveguides of different widths side
+    by side, with four ports, two at each end: each guide transmits everything to its own port with the phase of its
+    own β, and nothing to the other's.
 
 What this tests: the port mode (a Bloch mode of the port's slab), the launch and the measurement (discrete total-
 field/scattered-field and reciprocity, phofo_sim/solve/driven/ports.py), the mirror two-port, and AAA on a measured
@@ -18,13 +23,23 @@ transmission.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from .. import units
+from ..units import SPEED_OF_LIGHT
 from . import BenchmarkReport, Comparison, references
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from ..model import Structure
 
 TE_LIKE = {"y": "pec", "z": "pmc"}
 STRAIGHT_FREQUENCIES = (185e12, 194e12, 205e12)
+WINDOW_MARGIN = 0.5  # µm from the silicon to the walls of a port's window
+GUIDES = {"a": (-0.85, 0.45), "b": (0.85, 0.60)}  # two waveguides side by side: the y of the middle, the width (µm)
 
 
 def run_straight(level: str = "smoke", backend: str = "auto") -> BenchmarkReport:
@@ -101,6 +116,155 @@ def run_straight(level: str = "smoke", backend: str = "auto") -> BenchmarkReport
         "largest solve residual": f"{response.residuals.max():.1e}",
     }
     report.results = {"two_ports": two, "mirrored": mirrored}
+    return report
+
+
+def side_by_side(thickness: float = 0.22, length: float = 1.0, air: float = 0.55, pml: float = 0.4) -> Structure:
+    """The two waveguides of `GUIDES` along x, side by side, each with a port of its own at both ends.
+
+    The half z > 0. The ports are ``a_in`` and ``b_in`` at x < 0, ``a_out`` and ``b_out`` at x > 0, all with a window
+    `WINDOW_MARGIN` around their waveguide.
+
+    Parameters
+    ----------
+    thickness : float, default 0.22
+        The thickness of the waveguides, in µm.
+    length : float, default 1.0
+        Half the length of the waveguides between the PMLs, in µm.
+    air : float, default 0.55
+        Air around the waveguides before the PML, in µm.
+    pml : float, default 0.4
+        The thickness of the PML, in µm.
+
+    Returns
+    -------
+    Structure
+        The two waveguides with their ports.
+    """
+    from netgen.occ import Glue
+
+    from ..geom import primitives as P
+    from ..geom import surroundings as S
+    from ..materials import Silicon, Vacuum
+    from ..model import Structure
+    from ..model import features as ft
+    from ..solve.driven import ports
+
+    half = thickness / 2
+    side = max(abs(y) + width / 2 for y, width in GUIDES.values())
+    around = S.air_and_pml("box", length, side, thickness, air, pml, mirrors=("z",))
+    inner, everything = around.inner, around.everything
+    strips = [
+        P.box((-length - pml, y - width / 2, 0), (length + pml, y + width / 2, half)) for y, width in GUIDES.values()
+    ]
+    pieces, inside, outside = [], inner, everything - inner
+    for strip in strips:
+        pieces += [(strip * inner).mat("si"), (strip * (everything - inner)).mat("si_pml")]
+        inside, outside = inside - strip, outside - strip
+    shape = Glue([*pieces, inside.mat("air"), outside.mat("pml")])
+    x_out, y_out, z_out = around.outer
+    P.name_outside_faces(shape, mirrors=("z",), outer={"x": (-x_out, x_out), "y": (-y_out, y_out), "z": z_out})
+    features = [
+        ft.across(
+            f"width of guide {name}",
+            [((0.0, y - width / 2, half / 2), (0.0, y + width / 2, half / 2))],
+            group="width",
+            region="si",
+        )
+        for name, (y, width) in GUIDES.items()
+    ]
+    structure = Structure(
+        geometry=shape,
+        materials={"si": Silicon(), "si_pml": Silicon(), "air": Vacuum(), "pml": Vacuum()},
+        mirrors=("z",),
+        pml=S.pml_spec("box", length, around, pml, 2j, mirrors=("z",)),
+        features=features,
+        nominal={"optics": 194e12},
+        views=[("z", 0.0)],
+        name="two waveguides side by side",
+    )
+    windows = [
+        {"y": (y - width / 2 - WINDOW_MARGIN, y + width / 2 + WINDOW_MARGIN), "z": (None, half + WINDOW_MARGIN)}
+        for y, width in GUIDES.values()
+    ]
+    slab = ports.suggested_length(SPEED_OF_LIGHT / 194e12 * 1e6, 3.48)
+    at = length - 0.05 - slab / 2
+    names = [f"{name}_{end}" for end in ("in", "out") for name in GUIDES]
+    return ports.add(structure, (-at, -at, at, at), slab, names, windows * 2)
+
+
+def run_windows(
+    level: str = "smoke", guides: Sequence[str] = ("straight", "a", "b"), backend: str = "auto"
+) -> BenchmarkReport:
+    """Ports that take only a part of the cross-section (see the module).
+
+    Parameters
+    ----------
+    level : {"smoke", "full"}, default "smoke"
+        The mesh preset and the tolerances: ``"smoke"``, or ``"full"``, the "medium" mesh.
+    guides : sequence of {"straight", "a", "b"}, default all
+        What to drive: the straight waveguide alone, and the two of `GUIDES`.
+    backend : str, default "auto"
+        The direct solver: ``"auto"`` or one of ``linalg.direct.BACKENDS``.
+
+    Returns
+    -------
+    BenchmarkReport
+        What must vanish, each against 0: the lost transmission, the reflection and the phase of S21 against βL of the
+        straight guide and of the two guides side by side, and what crosses from one of these to the other; the
+        measurements under "straight", "a" and "b".
+    """
+    from ..geom import nanobeam
+    from ..solve import driven
+    from ..solve.driven import ports
+
+    tol = references("transmission")[level]
+    preset = {"smoke": "smoke", "full": "medium"}[level]
+    width, thickness = nanobeam.published("Chan2012").width, 0.22
+    # what is driven: the model, the port in, the port out, the frequencies, the symmetry class
+    cases = {}
+    if "straight" in guides:
+        window = {"y": (None, width / 2 + WINDOW_MARGIN), "z": (None, thickness / 2 + WINDOW_MARGIN)}
+        model = nanobeam.in_line(None, waveguide=1.5, width=width, thickness=thickness, port_window=window)
+        cases["straight"] = model.mesh(preset, quiet=True), "port1", "port2", STRAIGHT_FREQUENCIES, TE_LIKE
+    beside = [name for name in GUIDES if name in guides]
+    if beside:
+        both = side_by_side().mesh(preset, quiet=True)
+        for name in beside:
+            cases[name] = both, f"{name}_in", f"{name}_out", STRAIGHT_FREQUENCIES[1:2], {"z": TE_LIKE["z"]}
+
+    report = BenchmarkReport("transmission windows", level)
+    for name, (model, start, end, frequencies, symmetry) in cases.items():
+        response = driven.solve(model, ports.source(start), frequencies, symmetry, quiet=True, backend=backend)
+        measured = report.results[name] = ports.measure(response)
+        length = ports.get(model, end).position - ports.get(model, start).position
+        phase = [
+            np.angle(out * np.exp(-1j * mode.wavevector * length))
+            for out, mode in zip(measured.outgoing[end], measured.modes[end])
+        ]
+        label = "straight guide" if name == "straight" else f"guide {name} of two"
+        vanishing = [
+            ("largest |T - 1|", abs(measured.transmission(end) - 1), "transmission", "lossless guide"),
+            ("reflection, largest", measured.transmission(start), "reflection", "uniform guide"),
+            ("phase of S21 against βL, largest (rad)", np.abs(phase), "phase", "β of the port mode"),
+            (
+                "power through the window, largest |P - 1|",
+                abs(measured.power[end] - 1),
+                "transmission",
+                "lossless guide",
+            ),
+        ]
+        if name != "straight":
+            other = [measured.transmission(port) for port in measured.outgoing if port not in (start, end)]
+            vanishing.append(("light in the other guide", np.max(other), "reflection", "guides far apart"))
+        report.comparisons += [
+            Comparison(f"{label}: {what}", float(np.max(value)), 0.0, tol[f"{kind}_abs_tol"], why)
+            for what, value, kind, why in vanishing
+        ]
+        mode = measured.modes[start][len(frequencies) // 2]
+        report.notes[f"{label}: effective index, share at the walls"] = (
+            f"{mode.effective_index:.5f}, {mode.wall_share:.1e}"
+        )
     return report
 
 
