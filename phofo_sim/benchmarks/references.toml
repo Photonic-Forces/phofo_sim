@@ -396,10 +396,12 @@ quantities = ["T, R and the phase of S21 of a straight guide, and of guides with
 
 # Measured 17 November 2026 (smoke): straight guide |T - 1| below 3e-4, R below 6e-6, phase within 6e-3 rad.
 # Ports with a window, 25 December 2026 (smoke): |T - 1| below 2e-4, R below 9e-6, phase within 1e-2 rad.
+# The same with port modes of a 2D solve: |T - 1| below 5e-4, R below 6e-5, phase within 8e-2 rad.
 [transmission.smoke]
 transmission_abs_tol = 2e-3
 reflection_abs_tol = 1e-4
 phase_abs_tol = 2e-2
+phase_2d_abs_tol = 1e-1  # port modes of a 2D solve: the error of the 3D mesh's β, over the length
 pole_rel_tol = 1e-6
 pole_q_rel_tol = 1e-2
 cmt_rel_tol = 2e-2
@@ -410,6 +412,7 @@ aaa_abs_tol = 1e-5
 transmission_abs_tol = 1e-3
 reflection_abs_tol = 1e-4
 phase_abs_tol = 1e-2
+phase_2d_abs_tol = 1e-1  # provisional: not run at this level
 pole_rel_tol = 1e-6
 pole_q_rel_tol = 1e-2
 cmt_rel_tol = 2e-2

@@ -187,10 +187,11 @@ def test_a_rebuilt_structure_keeps_its_stack_and_its_ports(tmp_path):
 
     # ports added to a builder's structure, with windows and directions of their own
     window = {"y": (None, 0.6)}
-    structure = driven.ports.add(structure, (0.15,), 0.2, names=["inner"], windows=window, directions=(1,))
+    structure = driven.ports.add(structure, (0.15,), 0.2, names=["inner"], windows=window, directions=(1,), solver="2d")
     record["recipe"] = runs.decode(json.loads(json.dumps(runs.encode(structure.recipe))))
     again = runs._rebuild_from_recipe(record)
     assert again.ports == structure.ports and again.ports[1].window == ((None, 0.6), (None, None))
+    assert [port.solver for port in again.ports] == ["slab", "2d"]
 
 
 def test_a_soft_mode_is_checked_against_its_round_off_level():

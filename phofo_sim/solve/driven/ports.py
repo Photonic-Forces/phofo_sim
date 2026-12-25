@@ -43,6 +43,11 @@ lies at a wall (`WALL_SHARE_LIMIT`). Two windows at the same x must leave a gap,
 to the other between the port and the device counts as crosstalk. The launched mode is zero outside its window, which limits the launch and the mode
 amplitudes to it as well; the power through the port is that through its window.
 
+**A 2D solve** (`add`, ``solver="2d"``) takes the mode of a uniform waveguide from its cross-section alone
+(cross_section.py): one small eigenproblem gives β at the driving frequency, instead of 3 to 5 solves of the slab. The
+mode is then not an exact one of the 3D mesh: a little of the launch goes the wrong way or into other modes, and the
+phases follow the waveguide's β, not the mesh's. A photonic crystal waveguide needs the slab.
+
 Optics only, for now. The mechanics follow the same lines (a Bloch slab of an elastic waveguide); its forms do
 not yet take a region to restrict the slab to.
 """
@@ -80,10 +85,11 @@ from ...mesh.measurements import identification_translations
 from ...messages import InaccurateFactorizationWarning, ShowsTable, mesh_status_line, warn
 from ...model import symmetry_label
 from ...physics.optics import forms as optical_forms
-from ...physics.optics.forms import assembled_forms
+from ...physics.optics.forms import assembled_forms, optical_space
 from ...physics.problem import BlochCondition, pml_set
 from ...units import FREQUENCY_UNITS, frequency_unit
 from ..eigen.modes import _normalized, grid_function
+from . import cross_section
 from .scattered import wavenumber
 
 if TYPE_CHECKING:
@@ -130,6 +136,8 @@ class Port:
     window : tuple of (low, high), optional
         The part of the cross-section the port takes: its limits (low, high) in y and in z, in µm, None for a side
         without a wall. Default: the whole cross-section.
+    solver : {"slab", "2d"}, default "slab"
+        How its mode is found: as a Bloch mode of the slab, or from the cross-section (see the module docstring).
     """
 
     name: str
@@ -138,6 +146,7 @@ class Port:
     direction: int
     axis: str = "x"
     window: tuple[tuple[float | None, float | None], tuple[float | None, float | None]] | None = None
+    solver: str = "slab"
 
     @property
     def box(self) -> tuple[np.ndarray, np.ndarray]:
@@ -197,6 +206,7 @@ def add(
     names: Sequence[str] | None = None,
     windows: PortWindow | Sequence[PortWindow | None] | None = None,
     directions: Sequence[int] | None = None,
+    solver: str | Sequence[str] = "slab",
 ) -> Structure:
     """The structure with ports: a slab around each position, cut out of every region.
 
@@ -225,6 +235,9 @@ def add(
         plane the window ends at the plane by itself. Default: the whole cross-section.
     directions : sequence of int, optional
         The way each port launches: +1 along +x, -1 along -x. Default: into the model, as above.
+    solver : {"slab", "2d"} or sequence of them, default "slab"
+        How the ports' modes are found, one for all or one per port: ``"slab"`` for any waveguide, ``"2d"``, faster,
+        for one that does not change along x (see the module docstring).
 
     Returns
     -------
@@ -235,12 +248,13 @@ def add(
     ------
     ValueError
         If the two faces of a port's slab are not copies of each other in every region the light is in; if two ports
-        overlap or touch; if a name is taken; if a window is not a range in y or z, or holds nothing of the model; or
-        if there is not one length, name, window and direction per port.
+        overlap or touch; if a name is taken; if ``solver="2d"`` is asked for a slab that changes along x; if a window
+        is not a range in y or z, or holds nothing of the model; or if there is not one length, name, window, direction
+        and solver per port.
     """
     from netgen.occ import Glue
 
-    new_ports = _new_ports(structure, positions, length, names, windows, directions)
+    new_ports = _new_ports(structure, positions, length, names, windows, directions, solver)
     slabs = [P.box(*(np.clip(corner, -1e3, 1e3) for corner in p.box)) for p in new_ports]
     pieces = []
     for solid in structure.geometry.solids:
@@ -291,6 +305,7 @@ def _new_ports(
     names: Sequence[str] | None,
     windows: PortWindow | Sequence[PortWindow | None] | None,
     directions: Sequence[int] | None,
+    solver: str | Sequence[str],
 ) -> list[Port]:
     """The Ports that `add` was asked for, checked against each other and those the structure has."""
     positions = [float(p) for p in positions]
@@ -301,15 +316,20 @@ def _new_ports(
     if directions is None:
         middle = 0.0 if len(set(positions)) == 1 else np.mean(positions)
         directions = [+1 if at < middle else -1 for at in positions]
-    given = {"names": names, "lengths": lengths, "windows": windows, "directions": directions}
+    solvers = [solver] * count if isinstance(solver, str) else list(solver)
+    given = {"names": names, "lengths": lengths, "windows": windows, "directions": directions, "solvers": solvers}
     for what, values in given.items():
         if len(values) != count:
             raise ValueError(f"{count} port(s) need as many {what}, not {len(values)}.")
     if any(d not in (1, -1) for d in directions):
         raise ValueError(f"A port launches along +1 or -1, not {list(directions)}.")
+    if set(solvers) - {"slab", "2d"}:
+        raise ValueError(
+            f'The solver of a port\'s mode is "slab" or "2d", not {sorted(set(solvers) - {"slab", "2d"})}.'
+        )
     new_ports = [
-        Port(name, at, long, int(way), window=_limits(name, window))
-        for name, at, long, window, way in zip(names, positions, lengths, windows, directions)
+        Port(name, at, long, int(way), window=_limits(name, window), solver=how)
+        for name, at, long, window, way, how in zip(names, positions, lengths, windows, directions, solvers)
     ]
     every = [*structure.ports, *new_ports]
     if len({p.name for p in every}) < len(every):
@@ -380,6 +400,8 @@ def _identify_faces(shape: TopoDS_Shape, port: Port, mechanics_only: Sequence[st
             + ". Its cross-section must be the same at both ends: move or shorten the port, or give it a window "
             "around its waveguide."
         )
+    if port.solver == "2d" and not cross_section.is_uniform([solid for solid in own if solid.name not in dark], port):
+        raise ValueError(f'Port {port.name}: its slab changes along x, so its mode needs solver="slab".')
     P.identify_periodic(pairs, port.name, (port.length, 0, 0))  # names them port.boundary
 
 
@@ -493,9 +515,6 @@ def slab_problem(model: Model, port: Port, symmetry: SymmetryClass, order: int, 
     number, translation = _identification(model, port)
     phases = [1.0] * len(identification_translations(model.mesh))
     phases[number] = complex(np.exp(1j * k * translation[0]))
-    conditions = model.optical_conditions(symmetry)
-    if port.window is not None:
-        conditions["pec"].append(port.wall)
     return optical_forms(
         model.mesh,
         model.materials,
@@ -503,7 +522,7 @@ def slab_problem(model: Model, port: Port, symmetry: SymmetryClass, order: int, 
         pml=model.pml("optics"),
         bloch=BlochCondition([port.boundary], phases),
         regions=slab_regions(model, port),
-        **conditions,
+        **_slab_conditions(model, port, symmetry),
     )
 
 
@@ -746,11 +765,11 @@ class PortMode:
         The mode travelling out, unit power.
     slab_frequency : complex
         The slab mode's complex frequency at β: its imaginary part is the loss of the guide (into the PML around
-        it).
+        it). With ``solver="2d"`` the driving frequency.
     steps : list of complex
-        The slab mode's frequency at each step of the search for β.
+        The slab mode's frequency at each step of the search for β; none with ``solver="2d"``.
     slope : float, optional
-        The slope df/dβ of the band at β (Hz per µm⁻¹): v_g / 2π.
+        The slope df/dβ of the band at β (Hz per µm⁻¹): v_g / 2π. None with ``solver="2d"``.
     wall_share : float, default 0.0
         The share of the mode's energy at the walls of the port's window (`wall_share`); 0 without a window.
     """
@@ -865,6 +884,7 @@ class PortModes:
         self.solved = {}  # (port name, frequency): PortMode
         self._chi = {}
         self._window_forms = {}  # port name: (A, M) of the port's slab alone
+        self._projections = {}  # port name: what puts a 2D mode on its slab
 
     def chi(self, x_cut: float) -> NDArray[np.floating]:
         """The cut χ across the model at one x, on the free DOF.
@@ -976,7 +996,10 @@ class PortModes:
             if guess is None and same:
                 near = min(same, key=lambda m: abs(m.frequency - np.real(frequency)))
                 slope = near.slope
-                guess = near.wavevector + (np.real(frequency) - near.frequency) / slope
+                if slope is None:  # from a 2D solve: at the same effective index
+                    guess = near.wavevector * np.real(frequency) / near.frequency
+                else:
+                    guess = near.wavevector + (np.real(frequency) - near.frequency) / slope
             found = self.solved[key] = self._solve(port, frequency, guess, slope)
             if found.wall_share > WALL_SHARE_LIMIT:
                 warn(
@@ -990,15 +1013,22 @@ class PortModes:
         """The PortMode of a port at `frequency`: β, and the mode travelling in and the one travelling out, each
         scaled to unit power and to the phase of the module's convention."""
         model, problem, free = self.model, self.problem, self.free
-        found = wavevector(model, port, frequency, self.symmetry, self.order, guess, slope)
-        beta = found.wavevector
+        if port.solver == "2d":
+            beta, fields = self._from_cross_section(port, frequency, guess)
+            found = BandPoint(beta, complex(np.real(frequency)), [], None, None)
+        else:
+            found = wavevector(model, port, frequency, self.symmetry, self.order, guess, slope)
+            beta, fields = found.wavevector, []
+            for k in (beta, -beta):
+                # the solve at +β is the search's last; the other direction is a solve of its own
+                slab, result, i = (
+                    found.solve if k > 0 else _guided(model, port, self.symmetry, self.order, k, frequency)
+                )
+                fields.append(grid_function(slab.space, _normalized(slab, result)[:, i], result.free_dofs))
         apply = self.operator(frequency)
         chi = self.chi(port.position)
         vectors = []
-        for k in (port.direction * beta, -port.direction * beta):  # incoming, outgoing
-            # the solve at +β is the search's last; the other direction is a solve of its own
-            slab, result, i = found.solve if k > 0 else _guided(model, port, self.symmetry, self.order, k, frequency)
-            on_slab = grid_function(slab.space, _normalized(slab, result)[:, i], result.free_dofs)
+        for on_slab in fields[:: port.direction]:  # incoming, outgoing
             on_model = GridFunction(problem.space)
             # Without the PML's map: with it, NGSolve 6.2.2608 evaluates an H(curl) field in a PML as 0, and the copy
             # lost the part of the mode in the PML. Both are on the same mesh, so the copy is then exact.
@@ -1014,6 +1044,32 @@ class PortModes:
         return PortMode(
             port, f, beta, beta / wavenumber(f), *vectors, found.slab_frequency, found.steps, found.slope, share
         )
+
+    def _from_cross_section(
+        self, port: Port, frequency: complex, guess: float | None
+    ) -> tuple[float, tuple[GridFunction, GridFunction]]:
+        """(β, the mode along +x and along -x on the slab) from the port's cross-section: the mode of β nearest the
+        guess, or of the highest β without one."""
+        found = cross_section.modes(self.model, port, frequency, self.symmetry, n_modes=2, near=guess)
+        if not found:
+            raise RuntimeError(
+                f"Port {port.name}: its cross-section has no guided mode at {np.real(frequency) / 1e12:.4g} THz. Is "
+                f"the waveguide guiding there, and the symmetry class one of its guided modes'?"
+            )
+        mode = found[0] if guess is None else min(found, key=lambda m: abs(m.wavevector - guess))
+        if port.name not in self._projections:
+            pec = _slab_conditions(self.model, port, self.symmetry)["pec"]
+            space = optical_space(self.model.mesh, self.order, pec, regions=slab_regions(self.model, port))
+            self._projections[port.name] = cross_section.SlabProjection(self.model, port, space)
+        return mode.wavevector, self._projections[port.name].fields(mode)
+
+
+def _slab_conditions(model: Model, port: Port, symmetry: SymmetryClass) -> dict[str, list[str]]:
+    """The optical boundary conditions on a port's slab: the model's, and PEC on the walls of the port's window."""
+    conditions = model.optical_conditions(symmetry)
+    if port.window is not None:
+        conditions["pec"].append(port.wall)
+    return conditions
 
 
 def _reference_value(
@@ -1232,14 +1288,23 @@ def measure(response: Response, guesses: Mapping[str, float] | None = None) -> P
             chi = port_modes.chi(port.measuring_cut)
             # [A_λ, χ] of the field and of the port's two modes: K(w, u) of the module is w · cut(u)
             cut_field, cut_in, cut_out = (commutator(apply, chi, v) for v in (total, m.incoming, m.outgoing))
-            outgoing[port.name].append((m.incoming @ cut_field) / (m.incoming @ cut_out))
-            incoming[port.name].append((m.outgoing @ cut_field) / (m.outgoing @ cut_in))
+            unit_in = unit_out = 1.0
+            if port.solver == "2d":
+                # Not an exact mode of the mesh: its power depends on the cut a little, and it is 1 at the launching
+                # cut. With the power at this one, what is left of the error of |amplitude| is of second order.
+                unit_in, unit_out = (
+                    np.sqrt(abs(np.imag(v.conj() @ cut))) for v, cut in ((m.incoming, cut_in), (m.outgoing, cut_out))
+                )
+            outgoing[port.name].append(unit_out * (m.incoming @ cut_field) / (m.incoming @ cut_out))
+            incoming[port.name].append(unit_in * (m.outgoing @ cut_field) / (m.outgoing @ cut_in))
             # power along +x through the cut, from the incoming mode's unit power along its direction
             if port.window is not None:  # through the window only
                 part = port_modes.port_operator(port, frequency)
                 cut_field, cut_in = (commutator(part, chi, v) for v in (total, m.incoming))
             flux = np.imag(total.conj() @ cut_field)
             unit = np.imag(m.incoming.conj() @ cut_in)
+            if port.solver == "2d":
+                unit /= abs(unit)  # that of the exact mode, as it is launched
             power[port.name].append(-flux / unit)  # leaving the model: against the incoming direction
             modes[port.name].append(m)
     arrays = [{name: np.array(values) for name, values in d.items()} for d in (outgoing, incoming, power)]

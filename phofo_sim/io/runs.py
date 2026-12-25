@@ -724,7 +724,8 @@ def _rebuild_from_recipe(record: dict[str, Any]) -> Structure:
         positions, lengths, names, directions = (
             [p[key] for p in added] for key in ("position", "length", "name", "direction")
         )
-        structure = add(structure, positions, lengths, names, windows, directions)
+        solvers = [p.get("solver", "slab") for p in added]
+        structure = add(structure, positions, lengths, names, windows, directions, solvers)
     return structure
 
 

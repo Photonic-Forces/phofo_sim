@@ -119,7 +119,9 @@ def run_straight(level: str = "smoke", backend: str = "auto") -> BenchmarkReport
     return report
 
 
-def side_by_side(thickness: float = 0.22, length: float = 1.0, air: float = 0.55, pml: float = 0.4) -> Structure:
+def side_by_side(
+    thickness: float = 0.22, length: float = 1.0, air: float = 0.55, pml: float = 0.4, solver: str = "slab"
+) -> Structure:
     """The two waveguides of `GUIDES` along x, side by side, each with a port of its own at both ends.
 
     The half z > 0. The ports are ``a_in`` and ``b_in`` at x < 0, ``a_out`` and ``b_out`` at x > 0, all with a window
@@ -135,6 +137,8 @@ def side_by_side(thickness: float = 0.22, length: float = 1.0, air: float = 0.55
         Air around the waveguides before the PML, in µm.
     pml : float, default 0.4
         The thickness of the PML, in µm.
+    solver : {"slab", "2d"}, default "slab"
+        How the ports' modes are found (``driven.ports.add``).
 
     Returns
     -------
@@ -190,11 +194,14 @@ def side_by_side(thickness: float = 0.22, length: float = 1.0, air: float = 0.55
     slab = ports.suggested_length(SPEED_OF_LIGHT / 194e12 * 1e6, 3.48)
     at = length - 0.05 - slab / 2
     names = [f"{name}_{end}" for end in ("in", "out") for name in GUIDES]
-    return ports.add(structure, (-at, -at, at, at), slab, names, windows * 2)
+    return ports.add(structure, (-at, -at, at, at), slab, names, windows * 2, solver=solver)
 
 
 def run_windows(
-    level: str = "smoke", guides: Sequence[str] = ("straight", "a", "b"), backend: str = "auto"
+    level: str = "smoke",
+    guides: Sequence[str] = ("straight", "a", "b"),
+    backend: str = "auto",
+    solver: str = "slab",
 ) -> BenchmarkReport:
     """Ports that take only a part of the cross-section (see the module).
 
@@ -206,6 +213,8 @@ def run_windows(
         What to drive: the straight waveguide alone, and the two of `GUIDES`.
     backend : str, default "auto"
         The direct solver: ``"auto"`` or one of ``linalg.direct.BACKENDS``.
+    solver : {"slab", "2d"}, default "slab"
+        How the ports' modes are found (``driven.ports.add``).
 
     Returns
     -------
@@ -225,14 +234,17 @@ def run_windows(
     cases = {}
     if "straight" in guides:
         window = {"y": (None, width / 2 + WINDOW_MARGIN), "z": (None, thickness / 2 + WINDOW_MARGIN)}
-        model = nanobeam.in_line(None, waveguide=1.5, width=width, thickness=thickness, port_window=window)
+        size = {"waveguide": 1.5, "width": width, "thickness": thickness}
+        model = nanobeam.in_line(None, **size, port_window=window, port_solver=solver)
         cases["straight"] = model.mesh(preset, quiet=True), "port1", "port2", STRAIGHT_FREQUENCIES, TE_LIKE
     beside = [name for name in GUIDES if name in guides]
     if beside:
-        both = side_by_side().mesh(preset, quiet=True)
+        both = side_by_side(solver=solver).mesh(preset, quiet=True)
         for name in beside:
             cases[name] = both, f"{name}_in", f"{name}_out", STRAIGHT_FREQUENCIES[1:2], {"z": TE_LIKE["z"]}
 
+    # β of a 2D solve is the waveguide's, and the light crosses the model with the 3D mesh's
+    phase_kind = "phase_2d" if solver == "2d" else "phase"
     report = BenchmarkReport("transmission windows", level)
     for name, (model, start, end, frequencies, symmetry) in cases.items():
         response = driven.solve(model, ports.source(start), frequencies, symmetry, quiet=True, backend=backend)
@@ -246,7 +258,7 @@ def run_windows(
         vanishing = [
             ("largest |T - 1|", abs(measured.transmission(end) - 1), "transmission", "lossless guide"),
             ("reflection, largest", measured.transmission(start), "reflection", "uniform guide"),
-            ("phase of S21 against βL, largest (rad)", np.abs(phase), "phase", "β of the port mode"),
+            ("phase of S21 against βL, largest (rad)", np.abs(phase), phase_kind, "β of the port mode"),
             (
                 "power through the window, largest |P - 1|",
                 abs(measured.power[end] - 1),

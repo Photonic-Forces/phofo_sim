@@ -520,6 +520,8 @@ power.
 - Modes and resonances of a response: :doc:`modal <api/phofo_sim.modal>`,
   :func:`modal.project <phofo_sim.modal.project>`, :func:`modal.aaa <phofo_sim.modal.aaa>`.
 - Ports: :doc:`driven/ports.py <api/phofo_sim.driven.ports>`.
+  The mode of a uniform waveguide from its cross-section alone:
+  :doc:`driven/cross_section.py <api/phofo_sim.solve.driven.cross_section>`.
 
 **A plane wave.** For a particle lit by a plane wave, the unknown is the scattered field. The incident field
 :math:`E_b` solves Maxwell's equations in the background :math:`\varepsilon_b` (a homogeneous medium, or two

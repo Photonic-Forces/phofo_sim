@@ -229,6 +229,99 @@ def test_a_window_leaves_the_mode_of_the_guide_and_warns_when_it_cuts_it_off():
     assert abs(cut.effective_index - whole.effective_index) > 3 * abs(wide.effective_index - whole.effective_index)
 
 
+def _strip(width, height, solver="2d", cut=None):
+    """A quarter of a strip (n = 3.48) of half-width and half-height given, in a metal box of 0.7 x 0.6 µm half-size,
+    0.9 µm long, with one port; `cut` is a box taken out of the strip."""
+    from netgen.occ import Glue
+
+    from phofo_sim.materials import Isotropic
+    from phofo_sim.solve.driven import ports
+
+    core, box = P.box((0, 0, 0), (0.9, width, height)), P.box((0, 0, 0), (0.9, 0.7, 0.6))
+    core = core - cut if cut else core
+    shape = Glue([core.mat("core"), (box - core).mat("air")])
+    P.name_outside_faces(shape, mirrors=("y", "z"), outer={"x": (0, 0.9), "y": 0.7, "z": 0.6})
+    materials = {"core": Isotropic(n=3.48), "air": Vacuum()}
+    structure = Structure(shape, materials, mirrors=("y", "z"), nominal={"optics": 194e12}, name="strip")
+    return ports.add(structure, (0.45,), 0.79, solver=solver, directions=(1,))
+
+
+def test_the_2d_modes_of_a_dielectric_layer_are_the_exact_ones():
+    """A layer |y| < 0.3 µm of n = 3.48 as high as the box, E along z (metal above and below), metal at y = 0.7 µm. In
+    the layer E_z = cos(κy) (even) or sin(κy) (odd), outside it sinh(γ(0.7 - y)): the exact β solve
+    κ tan κh = γ coth γd (even) and -κ cot κh = γ coth γd (odd)."""
+    from scipy.optimize import brentq
+
+    from phofo_sim.solve.driven import cross_section
+    from phofo_sim.solve.driven.scattered import wavenumber
+
+    frequency, half, gap, index = 194e12, 0.3, 0.4, 3.48
+    k0 = wavenumber(frequency)
+
+    def exact(branch, odd):
+        """The β whose κh lies on the given branch, a quarter turn wide."""
+
+        def mismatch(turn):
+            kappa = turn / half
+            gamma = np.sqrt((index**2 - 1) * k0**2 - kappa**2 + 0j)
+            side = -kappa / np.tan(turn) if odd else kappa * np.tan(turn)
+            return (side - gamma / np.tanh(gamma * gap)).real
+
+        low = branch * np.pi / 2
+        turn = brentq(mismatch, low + 1e-9, low + np.pi / 2 - 1e-9)
+        return np.sqrt((index * k0) ** 2 - (turn / half) ** 2)
+
+    model = _strip(half, 0.6).mesh("smoke", quiet=True)
+    even = cross_section.modes(model, "port1", frequency, {"y": "pmc", "z": "pec"}, n_modes=2)
+    odd = cross_section.modes(model, "port1", frequency, {"y": "pec", "z": "pec"}, near=exact(1, True))
+    assert even[0].wavevector == pytest.approx(exact(0, False), rel=1e-6)
+    assert min(abs(mode.wavevector / exact(1, True) - 1) for mode in odd) < 1e-6  # the class has others, with E_y
+    # the field: along z, cos κy in the layer
+    kappa = np.sqrt((index * k0) ** 2 - even[0].wavevector ** 2)
+    y = np.linspace(0.02, 0.28, 5)
+    field = even[0].at(y, np.full(5, 0.3))
+    assert np.allclose(field[:, 2] / field[0, 2], np.cos(kappa * y) / np.cos(kappa * y[0]), atol=1e-4)
+    assert abs(field[:, :2]).max() < 1e-4 * abs(field[:, 2]).max()
+
+
+def test_a_2d_mode_on_the_slabs_mesh_is_nearly_the_slabs_own():
+    """The 2D mode of a strip, put on the port's slab, holds the slab's own mode with all its power, travelling the same
+    way, but for the error of the mesh; and the modes of a port with solver="2d" do not search for β."""
+    import dataclasses
+
+    from phofo_sim.linalg.operators import free_dof_indices
+    from phofo_sim.solve.driven import ports
+    from phofo_sim.solve.eigen.modes import model_forms
+
+    te_like = {"y": "pec", "z": "pmc"}
+    model = _strip(0.2645, 0.11).mesh("smoke", quiet=True)
+    problem = model_forms(model, "optics", te_like, 2)
+    modes = ports.PortModes(model, problem, free_dof_indices(problem.space), te_like, 2)
+    port = model.structure.ports[0]
+    flat = modes._solve(port, 194e12, None, None)
+    own = modes._solve(dataclasses.replace(port, solver="slab"), 194e12, None, None)
+    assert not flat.steps and len(own.steps) > 1
+    assert flat.effective_index == pytest.approx(own.effective_index, rel=1e-2)
+
+    apply, chi = modes.operator(194e12), modes.chi(port.position)
+
+    def share(w, u, reference):
+        cut = [ports.commutator(apply, chi, v) for v in (u, reference)]
+        return abs((w @ cut[0]) / (w @ cut[1])) ** 2
+
+    for name, other in (("incoming", "outgoing"), ("outgoing", "incoming")):
+        launched, same, against = getattr(flat, name), getattr(own, name), getattr(own, other)
+        assert share(against, launched, same) == pytest.approx(1, abs=2e-3)  # in the slab's mode, the same way
+        assert share(same, launched, against) < 1e-3  # the other way
+
+
+def test_a_2d_mode_needs_a_waveguide_that_does_not_change_along_x():
+    hole = P.box((0.4, 0, 0), (0.5, 0.1, 0.11))
+    with pytest.raises(ValueError, match="changes along x"):
+        _strip(0.2645, 0.11, cut=hole)
+    assert _strip(0.2645, 0.11, solver="slab", cut=hole).ports
+
+
 def test_a_ports_mode_solves_the_waveguides_equation_in_the_pml_too():
     """A narrow guide (300 nm, n_eff 1.3), whose mode reaches into the PML. The port's mode is the slab's, copied onto
     the model: at the unknowns inside the slab it solves A_λ v = 0. Without its part in the PML (NGSolve 6.2.2608

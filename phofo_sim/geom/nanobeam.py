@@ -612,6 +612,7 @@ def in_line(
     port_length: float | None = None,
     mirror: bool = False,
     port_window: Mapping[str, tuple[float | None, float | None]] | None = None,
+    port_solver: str = "slab",
 ) -> Structure:
     """A nanobeam between two straight waveguides, for its transmission (driven.ports).
 
@@ -651,6 +652,8 @@ def in_line(
     port_window : dict of str to (float, float), optional
         The part of the cross-section that the ports take, ``{"y": (low, high), "z": (low, high)}`` in µm, as
         ``driven.ports.add`` takes it. Default: all of it.
+    port_solver : {"slab", "2d"}, default "slab"
+        How the ports' modes are found, as ``driven.ports.add`` takes it.
 
     Returns
     -------
@@ -743,11 +746,14 @@ def in_line(
             "port_length": port_length,
             "mirror": mirror,
             "port_window": port_window and dict(port_window),
+            "port_solver": port_solver,
         },
         name=f"nanobeam.in_line({name}{', octant' if mirror else ''})",
     )
     middle = holes_end + waveguide / 2
-    return ports.add(structure, (middle,) if mirror else (-middle, middle), port_length, windows=port_window)
+    return ports.add(
+        structure, (middle,) if mirror else (-middle, middle), port_length, windows=port_window, solver=port_solver
+    )
 
 
 def _mirrored_in_x(feature: Feature) -> Feature:
