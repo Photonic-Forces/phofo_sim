@@ -9,7 +9,7 @@ import pytest
 from conftest import BREATHING
 
 import phofo_sim as ps
-from phofo_sim import SimulationWarning, bloch, environment, mechanics
+from phofo_sim import SimulationWarning, bloch, driven, environment, mechanics
 from phofo_sim.geom import nanobeam
 from phofo_sim.io import runs
 
@@ -184,6 +184,14 @@ def test_a_rebuilt_structure_keeps_its_stack_and_its_ports(tmp_path):
     assert again.recipe == structure.recipe and again.ports == structure.ports
     assert [s.name for s in again.geometry.solids] == [s.name for s in structure.geometry.solids]
     assert len(again.geometry.faces) == len(structure.geometry.faces)
+
+    # ports added to a builder's structure, with windows and directions of their own
+    window = {"y": (None, 0.6)}
+    structure = driven.ports.add(structure, (0.15,), 0.2, names=["inner"], windows=window, directions=(1,), solver="2d")
+    record["recipe"] = runs.decode(json.loads(json.dumps(runs.encode(structure.recipe))))
+    again = runs._rebuild_from_recipe(record)
+    assert again.ports == structure.ports and again.ports[1].window == ((None, 0.6), (None, None))
+    assert [port.solver for port in again.ports] == ["slab", "2d"]
 
 
 def test_a_soft_mode_is_checked_against_its_round_off_level():

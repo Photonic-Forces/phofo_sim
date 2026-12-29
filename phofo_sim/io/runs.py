@@ -715,12 +715,17 @@ def _rebuild_from_recipe(record: dict[str, Any]) -> Structure:
     recipe = dict(record["recipe"])
     ports = recipe.pop("ports", None)  # written by driven.ports.add, which no builder takes
     structure = _built_from(recipe, record)
-    if ports and not structure.ports:  # added to the builder's structure afterwards (in_line adds its own)
+    built = {port.name for port in structure.ports}  # in_line adds its own
+    added = [p for p in ports or [] if p["name"] not in built]  # added to the builder's structure afterwards
+    if added:
         from ..solve.driven.ports import add
 
-        for length in dict.fromkeys(p["length"] for p in ports):
-            group = [p for p in ports if p["length"] == length]
-            structure = add(structure, [p["position"] for p in group], length, [p["name"] for p in group])
+        windows = [p.get("window") and dict(zip("yz", p["window"])) for p in added]  # none in older runs
+        positions, lengths, names, directions = (
+            [p[key] for p in added] for key in ("position", "length", "name", "direction")
+        )
+        solvers = [p.get("solver", "slab") for p in added]
+        structure = add(structure, positions, lengths, names, windows, directions, solvers)
     return structure
 
 

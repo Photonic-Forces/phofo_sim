@@ -148,6 +148,180 @@ def test_a_port_is_a_slab_of_copied_regions_with_its_faces_identified():
     assert one.ports[0].direction == -1
 
 
+def _bar(**others):
+    """A bar of air, 2 x 1 x 0.2 µm, with other boxes of air in it as regions of their own, by name."""
+    from netgen.occ import Glue
+
+    air = P.box((-1, 0, 0), (1, 1.0, 0.2))
+    for other in others.values():
+        air = air - other
+    shape = Glue([air.mat("air"), *(other.mat(name) for name, other in others.items())])
+    P.name_outside_faces(shape, mirrors=("y", "z"), outer={"x": [-1, 1], "y": 1.0, "z": 0.2})
+    return Structure(
+        shape, dict.fromkeys(["air", *others], Vacuum()), mirrors=("y", "z"), nominal={"optics": 200e12}, name="bar"
+    )
+
+
+def test_ports_with_windows_share_an_x_and_keep_only_the_walls_inside_the_model():
+    from phofo_sim.solve.driven import ports
+
+    windows = [{"y": (-1, 0.4)}, {"y": (0.6, None), "z": (None, 0.1)}]  # the first reaches past the plane y = 0
+    structure = ports.add(_bar(), (0.5, 0.5), (0.3, 0.4), windows=windows, directions=(1, -1))
+    first, second = structure.ports
+    assert first.window == ((None, 0.4), (None, None)) and second.window == ((0.6, None), (None, 0.1))
+    assert (first.direction, second.direction, first.length, second.length) == (1, -1, 0.3, 0.4)
+    model = structure.mesh("smoke", quiet=True)
+    assert {"wall_port1", "wall_port2"} <= set(model.mesh.GetBoundaries())
+    numbers = {ports._identification(model, port)[0] for port in structure.ports}
+    assert numbers == {0, 1}
+    # a second call adds to the ports there are, and the first ones stay periodic
+    more = ports.add(ports.add(_bar(), (0.5,), 0.3, windows=windows[0]), (0.5,), 0.4, windows=windows[1])
+    assert [p.name for p in more.ports] == ["port1", "port2"]
+    model = more.mesh("smoke", quiet=True)
+    assert {ports._identification(model, port)[0] for port in more.ports} == {0, 1}
+
+
+def test_ports_that_cannot_work_are_refused():
+    from phofo_sim.solve.driven import ports
+
+    # a guide, uniform, and beside it a block that ends inside the slab: the guide's faces are copies, the rest not
+    beside = _bar(guide=P.box((-1, 0.1, 0), (1, 0.3, 0.2)), block=P.box((-0.5, 0.6, 0), (0, 0.8, 0.2)))
+    with pytest.raises(ValueError, match="not copies of each other .in air, block"):
+        ports.add(beside, (-0.5,), 0.3)
+    assert ports.add(beside, (-0.5,), 0.3, windows={"y": (None, 0.5)}).ports  # a window leaves the block out
+    for wrong, options in {
+        "overlap or touch": dict(positions=(0.5, 0.5)),
+        "overlap or touc": dict(positions=(0.5, 0.5), windows=[{"y": (None, 0.5)}, {"y": (0.5, None)}]),
+        "nothing of the model": dict(positions=(0.5,), windows={"y": (2, 3)}),
+        "low must be below high": dict(positions=(0.5,), windows={"y": (0.5, 0.2)}),
+        "limits in y and z": dict(positions=(0.5,), windows={"x": (0.2, 0.5)}),
+        "as many windows": dict(positions=(0.5,), windows=[None, None]),
+        "same name": dict(positions=(-0.5, 0.5), names=("a", "a")),
+        "along .1 or -1": dict(positions=(0.5,), directions=(0,)),
+    }.items():
+        with pytest.raises(ValueError, match=wrong):
+            ports.add(_bar(), length=0.3, **options)
+
+
+def test_a_window_leaves_the_mode_of_the_guide_and_warns_when_it_cuts_it_off():
+    """The Chan 2012 strip: walls 0.5 µm from it move n_eff by less than 1e-3 (order 1), walls at 0.15 µm by more and
+    with a warning. A mode that travels against the port, folded back by the slab's length, is not taken."""
+    from phofo_sim.geom import nanobeam
+    from phofo_sim.linalg.operators import free_dof_indices
+    from phofo_sim.messages import SimulationWarning
+    from phofo_sim.solve.driven import ports
+    from phofo_sim.solve.eigen.modes import model_forms
+
+    te_like = {"y": "pec", "z": "pmc"}
+
+    def mode(margin):
+        window = margin and {"y": (None, 0.2645 + margin), "z": (None, 0.11 + margin)}
+        model = nanobeam.in_line(None, waveguide=0.8, width=0.529, port_window=window).mesh("smoke", quiet=True)
+        problem = model_forms(model, "optics", te_like, 1)
+        modes = ports.PortModes(model, problem, free_dof_indices(problem.space), te_like, 1)
+        return modes.mode("port1", 194e12)
+
+    whole, wide = mode(None), mode(0.5)
+    assert whole.wall_share == 0 and wide.wall_share < ports.WALL_SHARE_LIMIT
+    assert abs(wide.effective_index / whole.effective_index - 1) < 1e-2
+    with pytest.warns(SimulationWarning, match="walls of its window"):
+        cut = mode(0.15)
+    assert abs(cut.effective_index - whole.effective_index) > 3 * abs(wide.effective_index - whole.effective_index)
+
+
+def _strip(width, height, solver="2d", cut=None):
+    """A quarter of a strip (n = 3.48) of half-width and half-height given, in a metal box of 0.7 x 0.6 µm half-size,
+    0.9 µm long, with one port; `cut` is a box taken out of the strip."""
+    from netgen.occ import Glue
+
+    from phofo_sim.materials import Isotropic
+    from phofo_sim.solve.driven import ports
+
+    core, box = P.box((0, 0, 0), (0.9, width, height)), P.box((0, 0, 0), (0.9, 0.7, 0.6))
+    core = core - cut if cut else core
+    shape = Glue([core.mat("core"), (box - core).mat("air")])
+    P.name_outside_faces(shape, mirrors=("y", "z"), outer={"x": (0, 0.9), "y": 0.7, "z": 0.6})
+    materials = {"core": Isotropic(n=3.48), "air": Vacuum()}
+    structure = Structure(shape, materials, mirrors=("y", "z"), nominal={"optics": 194e12}, name="strip")
+    return ports.add(structure, (0.45,), 0.79, solver=solver, directions=(1,))
+
+
+def test_the_2d_modes_of_a_dielectric_layer_are_the_exact_ones():
+    """A layer |y| < 0.3 µm of n = 3.48 as high as the box, E along z (metal above and below), metal at y = 0.7 µm. In
+    the layer E_z = cos(κy) (even) or sin(κy) (odd), outside it sinh(γ(0.7 - y)): the exact β solve
+    κ tan κh = γ coth γd (even) and -κ cot κh = γ coth γd (odd)."""
+    from scipy.optimize import brentq
+
+    from phofo_sim.solve.driven import cross_section
+    from phofo_sim.solve.driven.scattered import wavenumber
+
+    frequency, half, gap, index = 194e12, 0.3, 0.4, 3.48
+    k0 = wavenumber(frequency)
+
+    def exact(branch, odd):
+        """The β whose κh lies on the given branch, a quarter turn wide."""
+
+        def mismatch(turn):
+            kappa = turn / half
+            gamma = np.sqrt((index**2 - 1) * k0**2 - kappa**2 + 0j)
+            side = -kappa / np.tan(turn) if odd else kappa * np.tan(turn)
+            return (side - gamma / np.tanh(gamma * gap)).real
+
+        low = branch * np.pi / 2
+        turn = brentq(mismatch, low + 1e-9, low + np.pi / 2 - 1e-9)
+        return np.sqrt((index * k0) ** 2 - (turn / half) ** 2)
+
+    model = _strip(half, 0.6).mesh("smoke", quiet=True)
+    even = cross_section.modes(model, "port1", frequency, {"y": "pmc", "z": "pec"}, n_modes=2)
+    odd = cross_section.modes(model, "port1", frequency, {"y": "pec", "z": "pec"}, near=exact(1, True))
+    assert even[0].wavevector == pytest.approx(exact(0, False), rel=1e-6)
+    assert min(abs(mode.wavevector / exact(1, True) - 1) for mode in odd) < 1e-6  # the class has others, with E_y
+    # the field: along z, cos κy in the layer
+    kappa = np.sqrt((index * k0) ** 2 - even[0].wavevector ** 2)
+    y = np.linspace(0.02, 0.28, 5)
+    field = even[0].at(y, np.full(5, 0.3))
+    assert np.allclose(field[:, 2] / field[0, 2], np.cos(kappa * y) / np.cos(kappa * y[0]), atol=1e-4)
+    assert abs(field[:, :2]).max() < 1e-4 * abs(field[:, 2]).max()
+
+
+def test_a_2d_mode_on_the_slabs_mesh_is_nearly_the_slabs_own():
+    """The 2D mode of a strip, put on the port's slab, holds the slab's own mode with all its power, travelling the same
+    way, but for the error of the mesh; and the modes of a port with solver="2d" do not search for β."""
+    import dataclasses
+
+    from phofo_sim.linalg.operators import free_dof_indices
+    from phofo_sim.solve.driven import ports
+    from phofo_sim.solve.eigen.modes import model_forms
+
+    te_like = {"y": "pec", "z": "pmc"}
+    model = _strip(0.2645, 0.11).mesh("smoke", quiet=True)
+    problem = model_forms(model, "optics", te_like, 2)
+    modes = ports.PortModes(model, problem, free_dof_indices(problem.space), te_like, 2)
+    port = model.structure.ports[0]
+    flat = modes._solve(port, 194e12, None, None)
+    own = modes._solve(dataclasses.replace(port, solver="slab"), 194e12, None, None)
+    assert not flat.steps and len(own.steps) > 1
+    assert flat.effective_index == pytest.approx(own.effective_index, rel=1e-2)
+
+    apply, chi = modes.operator(194e12), modes.chi(port.position)
+
+    def share(w, u, reference):
+        cut = [ports.commutator(apply, chi, v) for v in (u, reference)]
+        return abs((w @ cut[0]) / (w @ cut[1])) ** 2
+
+    for name, other in (("incoming", "outgoing"), ("outgoing", "incoming")):
+        launched, same, against = getattr(flat, name), getattr(own, name), getattr(own, other)
+        assert share(against, launched, same) == pytest.approx(1, abs=2e-3)  # in the slab's mode, the same way
+        assert share(same, launched, against) < 1e-3  # the other way
+
+
+def test_a_2d_mode_needs_a_waveguide_that_does_not_change_along_x():
+    hole = P.box((0.4, 0, 0), (0.5, 0.1, 0.11))
+    with pytest.raises(ValueError, match="changes along x"):
+        _strip(0.2645, 0.11, cut=hole)
+    assert _strip(0.2645, 0.11, solver="slab", cut=hole).ports
+
+
 def test_a_ports_mode_solves_the_waveguides_equation_in_the_pml_too():
     """A narrow guide (300 nm, n_eff 1.3), whose mode reaches into the PML. The port's mode is the slab's, copied onto
     the model: at the unknowns inside the slab it solves A_λ v = 0. Without its part in the PML (NGSolve 6.2.2608

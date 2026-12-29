@@ -837,6 +837,70 @@ The Chan 2012 cavity between two waveguides:
 - **The width is 1.0×10⁻³ below f0 / Q in all three**: it is read off a grid of a thousandth of a linewidth
   (`transmission.run_cavity`), and the points within half the maximum span one step less than the width.
 
+**Ports with a window, 25 December 2026** (office desktop, smoke, order 2). A port can take a part of the cross-section
+(`driven.ports.add(..., windows=)`): its slab is a box, and the mode is solved with PEC walls where the box cuts
+through the model. The straight guide above at 194 THz (the quarter with two ports), the walls at a distance from the
+silicon in y and z:
+
+| walls at | T - 1 | R | phase of S21 against βL (rad) | n_eff | energy at the walls |
+| --- | --- | --- | --- | --- | --- |
+| whole cross-section | 1.6×10⁻⁴ | 3.7×10⁻⁶ | 3.2×10⁻³ | 2.41024 | |
+| 0.65 µm | 1.9×10⁻⁴ | 3.2×10⁻⁶ | 1.8×10⁻³ | 2.41031 | 2.6×10⁻⁶ |
+| 0.50 µm | −4.9×10⁻⁵ | 2.3×10⁻⁶ | 3.4×10⁻³ | 2.41029 | 4.3×10⁻⁵ |
+| 0.35 µm | −7.5×10⁻⁴ | 2.4×10⁻⁶ | 1.0×10⁻² | 2.40899 | 6.7×10⁻⁴ |
+| 0.20 µm | −9.9×10⁻³ | 1.1×10⁻⁵ | 0.15 | 2.38968 | 1.3×10⁻² |
+
+- **The walls' error falls exponentially**, and from 0.5 µm on it is below the mesh's. "Energy at the walls" is the
+  share within λ/20 of a wall (`ports.wall_share`); above 10⁻³ a warning says that the window is too narrow.
+- **Two guides side by side** (`transmission.side_by_side`: 450 and 600 nm wide, 1.7 µm apart, a port of its own at
+  both ends of each, two at the same x; windows 0.5 µm around the silicon; 399 thousand unknowns, 6.4 GB).
+  `transmission.run_windows` at 194 THz, and the straight guide with its windows at 185, 194 and 205 THz:
+
+  | | \|T - 1\| | R | phase against βL (rad) | power through the window, \|P - 1\| | light in the other guide |
+  | --- | --- | --- | --- | --- | --- |
+  | straight guide | 1.3×10⁻⁴ | 8.0×10⁻⁶ | 3.4×10⁻³ | 1.7×10⁻⁴ | |
+  | 450 nm of the two | 1.8×10⁻⁴ | 5.9×10⁻⁷ | 3.3×10⁻³ | 1.5×10⁻⁴ | 3.6×10⁻¹² |
+  | 600 nm of the two | 3.4×10⁻⁵ | 8.6×10⁻⁶ | 9.4×10⁻³ | 3.1×10⁻⁵ | 1.7×10⁻¹¹ |
+
+  The phase of the wider guide is the mesh's: the slabs of its two ports, meshed differently, differ by 9×10⁻⁴ in
+  n_eff. With the ports 1.7 µm apart instead of 1.1 it was 2.0×10⁻² rad.
+- **Which mode of the slab is the guide's**: its Bloch phase is the same for every β + 2πm / length, so other modes
+  are found at the same β. For the 600 nm guide the search took one (n_eff 2.427, 5.7×10⁻² of its energy at the
+  walls): an unguided mode of the air in the window, which the PML would have damped in the whole cross-section. A
+  mode is now taken only if it carries its power the way of β and holds the wave exp(iβx) (`ports._travels_with`);
+  from three different first guesses the search then ends at the same n_eff, 2.499.
+
+**Port modes from the cross-section, 25 December 2026** (office desktop, smoke). For a waveguide that does not change
+along x, `driven.ports.add(..., solver="2d")` solves its cross-section for β at the driving frequency
+(`driven.cross_section`) and projects the mode onto the 3D mesh of the port's slab. Against exact answers: the first
+even and the first odd mode of a dielectric layer in a metal box, β to 10⁻⁶ (tests/test_driven.py). The straight guide
+with full cuts, 1.1 µm between the ports, at 194 THz:
+
+| width, order | port modes | T - 1 | R | phase of S21 against βL (rad) | n_eff | time per mode |
+| --- | --- | --- | --- | --- | --- | --- |
+| 529 nm, 2 | slab | 5.2×10⁻⁵ | 1.3×10⁻⁵ | −1.9×10⁻³ | 2.41135 | 12.6 s |
+| 529 nm, 2 | 2D | 1.0×10⁻⁴ | 1.1×10⁻⁵ | −2.0×10⁻² | 2.41474 | 2.5 s |
+| 529 nm, 3 | 2D | 2.4×10⁻⁵ | 3.2×10⁻⁷ | 1.8×10⁻⁴ | 2.41474 | 9.5 s |
+| 400 nm, 2 | slab | 3.2×10⁻⁴ | 1.9×10⁻⁵ | 2.5×10⁻⁴ | 2.06658 | 13.9 s |
+| 400 nm, 2 | 2D | −2.4×10⁻⁴ | 4.3×10⁻⁵ | −2.6×10⁻² | 2.07324 | 2.3 s |
+
+- **The phase differs by the 3D mesh's error in β.** The light crosses the model with the β of the mesh, and the 2D
+  solve gives that of the waveguide: 6 to 12 elements per wavelength in the cross-section change its n_eff by
+  3×10⁻⁵ (529 nm) to 4×10⁻⁴ (300 nm, n_eff 1.393, whose field reaches the PML). At order 3 the difference is gone. The
+  benchmark gives the phase of 2D ports a tolerance of its own, 0.1 rad.
+- **With windows**, `transmission.run_windows(solver="2d")`:
+
+  | | \|T - 1\| | R | phase against βL (rad) | power through the window, \|P - 1\| | light in the other guide |
+  | --- | --- | --- | --- | --- | --- |
+  | straight guide | 4.1×10⁻⁴ | 7.9×10⁻⁶ | 4.4×10⁻² | 2.8×10⁻⁴ | |
+  | 450 nm of the two | 3.4×10⁻⁵ | 3.1×10⁻⁵ | 5.8×10⁻² | 3.4×10⁻⁴ | 8.0×10⁻¹¹ |
+  | 600 nm of the two | 1.8×10⁻⁴ | 5.0×10⁻⁵ | 7.2×10⁻² | 4.6×10⁻⁵ | 1.7×10⁻¹⁰ |
+
+- **The reflection has a floor** of a few 10⁻⁵ at order 2: the launched mode is not an exact one of the mesh. For
+  smaller reflections, or the phase on a coarse mesh, the slab is the better choice, and it stays the default.
+- **The power of a projected mode depends a little on the cut** it is taken at. Measured with its power at the
+  launching cut, T was 4.2×10⁻³ too high (529 nm); each amplitude is now scaled with the power at the measuring cut.
+
 **Not done**: mechanical ports (a Bloch slab of an elastic waveguide: the mechanics forms do not take a region yet);
 the port mode's search costs 3 to 5 eigensolves of the slab per frequency (8 s on the desktop at smoke), which a
 quadratic eigenproblem in the Bloch factor at the driving frequency would replace by one.

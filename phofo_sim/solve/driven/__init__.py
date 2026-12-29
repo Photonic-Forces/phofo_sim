@@ -24,7 +24,7 @@ constants come with ``from phofo_sim.solve.driven.plane_wave import UNIT_TOLERAN
 
 from __future__ import annotations
 
-from . import layers, periodic, ports
+from . import cross_section, layers, periodic, ports
 from .layers import Stack
 from .periodic import Incidence, Order, PeriodicResponse, incidence
 from .plane_wave import (
@@ -47,6 +47,7 @@ __all__ = [
     "Source",
     "Stack",
     "incidence",
+    "cross_section",
     "layers",
     "periodic",
     "ports",
