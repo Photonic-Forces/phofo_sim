@@ -178,6 +178,22 @@ def test_the_in_phase_and_out_of_phase_motions_add_up_to_the_mode(beam):
         assert in_phase[key] - 1j * out_of_phase[key] == pytest.approx(expected, rel=1e-10)
 
 
+def test_a_material_without_photoelastic_constants_can_be_left_out(beam, tables, monkeypatch):
+    """As Gold and Aluminium, which have none: g0 raises, and says what to do; with ``photoelastic_regions=[]`` it gives
+    the moving boundary as it was, and no photoelastic part."""
+    model, sound, light = beam
+    plain = tables[3][0]
+    for material in model.materials.values():
+        monkeypatch.setattr(material, "photoelastic", None)
+    with pytest.warns(SimulationWarning), pytest.raises(ValueError, match="leave it out of photoelastic_regions"):
+        g0(light[:1], sound[:1], quiet=True, dissipative=True)
+    with pytest.warns(SimulationWarning):
+        row = g0(light[:1], sound[:1], quiet=True, dissipative=True, photoelastic_regions=[])[0]
+    for key in ("g_mb", "g_mb_surface", "g_mb_qnm", "g_mb_surface_qnm"):
+        assert row[key] == pytest.approx(plain[key], rel=1e-10, abs=0), key
+    assert row["g_pe"] == row["g_pe_qnm"] == 0 and plain["g_pe"] != 0
+
+
 def test_a_dispersive_material_adds_to_what_the_coupling_is_divided_by(beam, tables):
     """Material.dispersion adds to the denominator of the complex coupling and of the volume form, by its share, and to
     the norm of the real PE and surface terms, by the same factor for both."""

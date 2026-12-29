@@ -315,6 +315,26 @@ def test_a_2d_mode_on_the_slabs_mesh_is_nearly_the_slabs_own():
         assert share(same, launched, against) < 1e-3  # the other way
 
 
+def test_the_ports_of_a_nanobeam_take_the_solver_asked_for():
+    """``nanobeam.in_line(port_solver="2d")``: its ports' modes come from the cross-section, without a search for β.
+    n_eff is that of the slab, the default, with elements of order 2 (20 s, so not solved here)."""
+    from phofo_sim.geom import nanobeam
+    from phofo_sim.linalg.operators import free_dof_indices
+    from phofo_sim.solve.driven import ports
+    from phofo_sim.solve.eigen.modes import model_forms
+
+    te_like = {"y": "pec", "z": "pmc"}
+    default = nanobeam.in_line(None, waveguide=0.8, width=0.529)
+    flat = nanobeam.in_line(None, waveguide=0.8, width=0.529, port_solver="2d")
+    assert [port.solver for port in default.ports] == ["slab", "slab"]
+    assert [port.solver for port in flat.ports] == ["2d", "2d"]
+    model = flat.mesh("smoke", quiet=True)
+    problem = model_forms(model, "optics", te_like, 1)
+    mode = ports.PortModes(model, problem, free_dof_indices(problem.space), te_like, 1).mode("port1", 194e12)
+    assert not mode.steps
+    assert mode.effective_index == pytest.approx(2.4125, rel=2e-3)
+
+
 def test_a_2d_mode_needs_a_waveguide_that_does_not_change_along_x():
     hole = P.box((0.4, 0, 0), (0.5, 0.1, 0.11))
     with pytest.raises(ValueError, match="changes along x"):

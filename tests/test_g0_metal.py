@@ -7,7 +7,7 @@ root of the Mie resonance condition when ε follows the frequency; no integral o
 
 import numpy as np
 import pytest
-from ngsolve import CF, H1, FESpace, GridFunction, x, y, z
+from ngsolve import CF, H1, Conj, FESpace, GridFunction, Integrate, x, y, z
 
 from phofo_sim import optics
 from phofo_sim.benchmarks import mie_sphere
@@ -23,6 +23,8 @@ RADIUS = mie_sphere.SPHERE_RADIUS
 PERMITTIVITY = -2.6 + 0.1j
 DISPERSION = 2 * (1 - PERMITTIVITY)  # ω ∂ε/∂ω of a Drude metal without loss, ε = 1 - (ω_p / ω)²
 P11, P12 = 0.12, 0.27  # any numbers: they test the photoelastic term
+R33 = 3e-7  # m/V, any number: with a potential of 1 V/µm, Δ(1/ε)_zz = 0.3
+POTENTIAL_PHASE = np.exp(0.9j)
 
 
 def root(permittivity, radius=RADIUS):
@@ -35,6 +37,8 @@ def plasmon():
     """(The model, the mode, the shifts of a dilation, what they were divided by.)"""
     metal = Isotropic("Drude metal", permittivity=PERMITTIVITY, E=78e9, nu=0.44, rho=19320.0, photoelastic=(P11, P12))
     metal.dispersion = DISPERSION
+    metal.electro_optic = np.zeros((6, 3))
+    metal.electro_optic[2, 2] = R33
     exact = optical_frequency(root(PERMITTIVITY) ** 2)
     structure = Structure(
         mie_sphere.geometry(0.2, pml_outer_radius=3.0, octant=True),
@@ -55,12 +59,16 @@ def plasmon():
     dilation = GridFunction(FESpace([H1(model.mesh, order=order, complex=True, definedon=solid)] * 3))
     for component, value in zip(dilation.components, (x, y, z)):
         component.Set(value, definedon=solid)
+    potential = GridFunction(H1(model.mesh, order=order, complex=True, definedon=solid))
+    potential.Set(-POTENTIAL_PHASE * z, definedon=solid)  # a field of 1 V/µm along z
     coupling = Coupling(model, order, 3 * order, 2 * order + 2)
     try:
         with pml_set(model.mesh, model.pml("optics")):
             prepared = coupling.prepared(mode)
             extended = coupling.extension.extend(CF(tuple(dilation.components)))
-            shifts = coupling.shifts(mode.field, prepared, dilation.components, extended, dissipative=True)
+            shifts = coupling.shifts(
+                mode.field, prepared, dilation.components, extended, dissipative=True, potential=potential
+            )
     finally:
         coupling.close()
     return model, mode, shifts, prepared
@@ -89,6 +97,16 @@ def test_the_coupling_of_a_plasmon_matches_the_exact_sphere(plasmon):
         assert abs(shifts[key] - boundary) < 4e-3 * abs(boundary), key
     assert abs(shifts["moving_boundary_surface_qnm"] - boundary) < 0.08 * abs(boundary)
     assert abs(shifts["photoelastic_qnm"] - photoelastic) < 2e-3 * abs(photoelastic)
+
+
+def test_the_electro_optic_term_conjugates_the_motion_and_not_the_loss(plasmon):
+    """In a field of 1 V/µm along z, Δε_zz = -ε² r33 E_z: the term is ½ ε² r33 E_z* ∫ |E_z|² over the norm, with the
+    ε² of the lossy metal as it is. Conjugating that too turns its phase by 4 Im ε / Re ε, 9 degrees here."""
+    model, mode, shifts, prepared = plasmon
+    along_z = mode.field[2]
+    overlap = Integrate(along_z * Conj(along_z), model.mesh, order=6, definedon=model.mesh.Materials("si"))
+    expected = 0.5 * PERMITTIVITY**2 * R33 * 1e6 * np.conj(POTENTIAL_PHASE) * complex(overlap).real / prepared["norm"]
+    assert abs(shifts["electro_optic"] - expected) < 1e-6 * abs(expected)
 
 
 def test_heat_and_g0_divide_by_the_same_energy(plasmon):
