@@ -42,8 +42,8 @@ section "Silicon material parameters".
         `Diamond`, `Sapphire`, `CalciumFluoride`.
     silica.py, silicon_nitride.py
         The amorphous films: `FusedSilica` (and `thermal_oxide`), `SiliconNitride`.
-    gold.py, aluminium.py
-        `Gold`, `Aluminium`.
+    gold.py, aluminium.py, drude.py
+        `Gold`, `Aluminium`, and `Drude`, a metal of the Drude model.
     electrode_metals.py
         The elastic constants and α(T) of Nb, Al, Au, Ti and MoRe in one table, and `electrode_metal`, for an electrode
         that light does not reach.
@@ -57,7 +57,8 @@ section "Silicon material parameters".
         `DispersiveMaterial`: ε at a wavelength from a dispersion, and named thermal sets (a reference, and each
         paper's own).
     optical_data.py
-        The dispersions, with sources: refractiveindex.info's data.
+        ε against the frequency (`OpticalData`), at a complex frequency too: the dispersions, with sources
+        (refractiveindex.info's data), and the Drude model.
     expansion.py
         α(T) from tables of the length against temperature.
     crystal_cuts.py
@@ -87,6 +88,7 @@ from .base import (
 from .calcium_fluoride import CALCIUM_FLUORIDE_THERMAL_SETS, CalciumFluoride
 from .crystal_cuts import crystal_z_at, cut, rotated_y_cut
 from .diamond import DIAMOND_THERMAL, Diamond
+from .drude import Drude
 from .electrode_metals import ELECTRODE_METALS, electrode_metal, metal_expansion
 from .expansion import expansion_from_strain
 from .gallium_arsenide import GAAS_THERMAL_SETS, GaAs, algaas_primo2021, lame_to_young
@@ -94,7 +96,7 @@ from .gallium_phosphide import GaP
 from .glycerol import GLYCEROL_THERMAL_SETS, Glycerol
 from .gold import GOLD_ELASTIC_SETS, GOLD_THERMAL_SETS, Gold, gold_surface_damped
 from .lithium_niobate import LithiumNiobate
-from .optical_data import Dispersion
+from .optical_data import Dispersion, DrudeModel, OpticalData
 from .pzt import PZT
 from .quartz import QUARTZ_THERMAL_SETS, Quartz
 from .sapphire import SAPPHIRE_THERMAL_SETS, Sapphire, sapphire_crystal, sapphire_expansion

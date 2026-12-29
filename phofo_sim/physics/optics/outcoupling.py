@@ -290,7 +290,7 @@ def loss_rates(
     E = mode.field
     H = curl(E) * (convention * 1e6 / (1j * omega * VACUUM_PERMEABILITY))
     S = 0.5 * Cross(E, Conj(H)).real  # W/m², for E in V/m
-    permittivity = model_permittivity(model).real  # the energy of a lossless material: Re ε
+    permittivity = model_permittivity(model.for_mode(mode)).real  # the energy of a lossless material: Re ε
     density = 0.25 * (
         VACUUM_PERMITTIVITY * permittivity * _norm2(E) + VACUUM_PERMEABILITY * _norm2(H)
     )  # J/m³, time-averaged

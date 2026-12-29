@@ -3,12 +3,14 @@ with its source). Each substance has its own file."""
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.constants import epsilon_0
 
+from ..units import SPEED_OF_LIGHT
 from .expansion import ROOM_TEMPERATURE, expansion_tensor
 from .tensors import cubic_voigt_matrix
 
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
     from typing import Any
 
     from numpy.typing import ArrayLike, NDArray
+
+    from .optical_data import OpticalData
 
 EPSILON_0 = epsilon_0
 """The vacuum permittivity in F/m (scipy's CODATA value): the one value of the package, for the electrostatics and for
@@ -342,6 +346,8 @@ def elastic_set(
 
 
 FILM_STRESS_CONSTANT = "film stress before release"
+_OPTICAL_CONSTANTS = ("wavelength", "permittivity", "bulk permittivity", "dispersion ω", "refractive index n")
+"""The rows of a summary that hold ε at one wavelength: `Material.with_permittivity` writes them again."""
 
 
 class Material:
@@ -392,10 +398,11 @@ class Material:
         The thermal constants (conductivity, heat capacity, expansion, dn/dT), or None: no heat flows in this
         region.
     dispersion : float or complex, default 0.0
-        The dispersion ω ∂ε/∂ω at the material's optical frequency (dimensionless). The optical eigenproblem takes
-        ε at one frequency, and does not use it. What divides by the energy of a mode does: g0, the mode volume and the
-        thermo-optic shift, by ∫ (ε + (ω/2) ∂ε/∂ω) E·E, the norm of a mode in a dispersive material. For a conductor,
-        ε = ε_r + iσ/(ε₀ω): -iσ/(ε₀ω). `Gold` and `Aluminium` have it from their data.
+        The dispersion ω ∂ε/∂ω at the material's optical frequency (dimensionless). The optical eigenproblem takes ε at
+        one frequency, and does not use it (``optics.solve(..., dispersive=True)`` does). What divides by the energy of
+        a mode does: g0, the mode volume and the thermo-optic shift, by ∫ (ε + (ω/2) ∂ε/∂ω) E·E, the norm of a mode in a
+        dispersive material. For a conductor, ε = ε_r + iσ/(ε₀ω): -iσ/(ε₀ω). `Gold` and `Aluminium` have it from their
+        data.
     photoelastic_frame : {"fixed", "cylindrical"}, default "fixed"
         The frame of `photoelastic`: that of the simulation, or the local frame (r̂, φ̂, ẑ) about the z axis,
         turning with the azimuth, as in an axisymmetric model (g0's ``permittivity_change``). For a wedge of a
@@ -416,6 +423,11 @@ class Material:
         ``thermal.expansion`` (α at one temperature, with the heat-flow constants) it needs no conductivity, and
         heat does not flow in the material for it. Heating uses it too where ``thermal.expansion`` is not given
         (`heating_expansion`). None: not known; a cooldown then refuses the material.
+    optical_data : OpticalData, optional
+        The ε against the frequency (`optical_data`: a `Dispersion` or a `DrudeModel`), of which `permittivity` is the value
+        at the material's wavelength. ``optics.solve`` and ``driven.solve`` follow it with ``dispersive=True``, and `at`
+        gives the material at another wavelength. The materials with measured data have it, unless they are given a
+        permittivity of their own. None: ε is the same at every frequency.
 
     Attributes
     ----------
@@ -469,12 +481,14 @@ class Material:
         dielectric: float | ArrayLike | None = None,
         electro_optic: ArrayLike | None = None,
         thermal_expansion: Callable[[NDArray[np.floating]], NDArray[np.floating]] | None = None,
+        optical_data: OpticalData | None = None,
     ) -> None:
         if photoelastic_frame not in ("fixed", "cylindrical"):
             raise ValueError(f"photoelastic_frame must be 'fixed' or 'cylindrical', not {photoelastic_frame!r}.")
         self.name = name
         self.permittivity = permittivity
         self.dispersion = dispersion
+        self.optical_data = optical_data
         self.photoelastic_frame = photoelastic_frame
         self.density = density
         self.stiffness = None if stiffness is None else np.array(stiffness, dtype=float)
@@ -548,6 +562,79 @@ class Material:
             return None
         rho = self.thermal.density if self.thermal.density is not None else self.density
         return rho * self.thermal.heat_capacity
+
+    def at(self, wavelength: float | None = None, *, frequency: complex | None = None) -> Material:
+        """This material with the ε of its `optical_data` at another wavelength or frequency: give one of the two.
+
+        Everything else stays as it is, also the thermo-optic coefficient of its thermal constants.
+
+        Parameters
+        ----------
+        wavelength : float, optional
+            The vacuum wavelength, in µm.
+        frequency : complex, optional
+            The frequency, in Hz, real or complex (``OpticalData.at``).
+
+        Returns
+        -------
+        Material
+            A copy with the `permittivity` and the `dispersion` ω ∂ε/∂ω there, the latter for a dielectric too; this
+            same object for a material without optical data.
+
+        Raises
+        ------
+        ValueError
+            If both or neither are given, or if the wavelength is outside the data.
+
+        Examples
+        --------
+        >>> Gold(wavelength=0.8).at(0.65).permittivity == Gold(wavelength=0.65).permittivity
+        True
+        """
+        if (wavelength is None) == (frequency is None):
+            raise ValueError("Give a wavelength (µm) or a frequency (Hz).")
+        if self.optical_data is None:
+            return self
+        if frequency is None:
+            return self.with_permittivity(*self.optical_data.real_axis(wavelength), wavelength)
+        values = self.optical_data.at(frequency)
+        return self.with_permittivity(*values, SPEED_OF_LIGHT / complex(frequency).real * 1e6)
+
+    def with_permittivity(
+        self, permittivity: complex, dispersion: complex, wavelength: float | None = None
+    ) -> Material:
+        """A copy of this material with another ε and ω ∂ε/∂ω.
+
+        Parameters
+        ----------
+        permittivity : complex
+            The relative permittivity ε.
+        dispersion : complex
+            The ω ∂ε/∂ω that goes with it.
+        wavelength : float, optional
+            The vacuum wavelength they are at, in µm, for the name and the summary.
+
+        Returns
+        -------
+        Material
+            The copy.
+        """
+        new = copy.copy(self)
+        new.permittivity, new.dispersion = permittivity, dispersion
+        kept = [c for c in self.constants if not c.name.startswith(_OPTICAL_CONSTANTS)]
+        source = "given" if self.optical_data is None else getattr(self.optical_data, "source", self.optical_data.name)
+        rows = [
+            Constant("permittivity", np.round(permittivity, 5), "", source),
+            Constant("dispersion ω ∂ε/∂ω", np.round(dispersion, 3), "", source),
+        ]
+        if wavelength is not None:
+            rows.insert(0, Constant("wavelength", float(wavelength), "µm", "given"))
+            old = getattr(self, "wavelength", None)
+            if old is not None:
+                new.name = self.name.replace(f"{old:g} µm", f"{wavelength:g} µm")
+            new.wavelength = float(wavelength)
+        new.constants = rows + kept
+        return new
 
     def heating_expansion(self) -> NDArray[np.floating]:
         """α at the bath temperature, for the strain of heating: the thermal set's, or else that of α(T).

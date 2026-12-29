@@ -108,9 +108,10 @@ breathing mode is 10 to 270 times too large for radii of 60 to 10 nm (VALIDATION
 metal"). With ``dissipative=True`` each row's ``dispersion_share`` is the term's share of the denominator, so g̃
 without it is g̃ / (1 - share). On Primo's ring beside an absorber it is under 0.2% of the norm and moves g_κ of the
 photoelastic term by 6 to 8%, which it then matches to 0.5% (VALIDATION.md, "Primo 2020 ring beside an absorber").
-phofo_sim's eigenproblem itself is not dispersive: it takes ε at one frequency, so take a metal's ε at the wavelength
-of the mode, and solve again if the mode is found elsewhere. A dielectric's dispersion is left out unless you give it
-(silicon at 1.55 µm: ω ∂ε/∂ω = 0.89 beside ε = 12.1, so g0 is up to 3.7% too large).
+Modes of ``optics.solve(..., dispersive=True)`` each bring the ε and ω ∂ε/∂ω at their own frequency
+(``Mode.permittivities``), which are used for their pairs. Other modes were solved with the one ε of each material: take a
+metal's at the wavelength of the mode (g0 warns where they are far apart). A dielectric's dispersion is left out unless
+the modes are such or you give it (silicon at 1.55 µm: ω ∂ε/∂ω = 0.89 beside ε = 12.1, so g0 is up to 3.7% too large).
 
 What a metal's own strain does to its ε is not in g0 unless the material has photoelastic constants: compression raises
 the density of the electrons, and with it the plasma frequency, and strain moves the interband transitions. `Gold` and
@@ -153,6 +154,7 @@ large terms, so it must use the same quadrature rule as the optical eigenproblem
 
 from __future__ import annotations
 
+import copy
 import time
 from typing import TYPE_CHECKING
 
@@ -188,6 +190,7 @@ from ...solve.eigen.modes import integrate
 from ...units import AXES, HBAR, optical_eigenvalue
 from ..mechanics.constraints import mirror_constraint
 from ..mechanics.forms import displacement_gradient
+from ..optics.dispersion import warn_if_metals_off
 from ..problem import pml_orientation, pml_set, quadrature_rule
 
 if TYPE_CHECKING:
@@ -276,7 +279,8 @@ def g0(
     Warns
     -----
     SimulationWarning
-        With `dissipative`, for pairs whose ``phase_ambiguity`` is above `PHASE_AMBIGUITY_LIMIT`: the mechanical
+        For a metal whose ε was taken far from the frequency of an optical mode (`optics.dispersion`), unless the mode was
+        solved with ``dispersive=True``. With `dissipative`, for pairs whose ``phase_ambiguity`` is above `PHASE_AMBIGUITY_LIMIT`: the mechanical
         mode has loss of its own, and its out-of-phase motion changes κ by more than that share of g_κ. And when
         the optical PML attenuates less than `PML_ATTENUATION_MIN` over a round trip
         (`mesh.measurements.pml_attenuation`): its reflection may be in g_κ; or when its mesh follows the decay
@@ -295,6 +299,7 @@ def g0(
     else:
         coupling.check(optical, mechanical)
     photoelastic_regions = coupling.checked_regions(photoelastic_regions)
+    warn_if_metals_off(model, [o.frequency for o in optical if not o.permittivities], "the optical mode at")
     try:
         # The integrals over the PML (the shape derivative and its denominator) need the optical PML. NGSolve keeps
         # the PML on the mesh, and the last solve left its own there: the mechanical one if mechanics was solved
@@ -520,7 +525,15 @@ class Coupling:
         self.overlap_order, self.shape_order = overlap_order, shape_order
         self.solids = model.moving_regions()
         self.outside_pml = model.regions("solid", "air")
-        materials = model.materials
+        self._extension = None  # made when first needed (extension)
+        self._prepared = {}  # id of an optical mode: (the mode, what prepare_optical gave)
+        self._of_modes = {}  # id of a mode with an ε of its own: its Coupling (for_mode)
+        self._base = self._mode = None  # of such a Coupling: the one it was made from, and the mode
+        self._take_materials()
+
+    def _take_materials(self) -> None:
+        """Reads ε, ω ∂ε/∂ω and ρ of the model's materials."""
+        materials = self.model.materials
         self.permittivity = self.mesh.MaterialCF({r: m.permittivity for r, m in materials.items()}, default=1)
         # ω ∂ε/∂ω of dispersive materials (Material.dispersion), for the denominator (prepare_optical)
         dispersive = {r: m.dispersion for r, m in materials.items() if m.dispersion and r in self.outside_pml}
@@ -528,8 +541,6 @@ class Coupling:
         self.dispersion = self.mesh.MaterialCF(dispersive, default=0) if dispersive else None
         self.density = self.mesh.MaterialCF({r: materials[r].density for r in self.solids}, default=0)
         self._made_with = self._material_values()
-        self._extension = None  # made when first needed (extension)
-        self._prepared = {}  # id of an optical mode: (the mode, what prepare_optical gave)
         self._faces = None  # the fields of the surface integral that depend on the mesh only (_surface_fields)
 
     @classmethod
@@ -561,9 +572,41 @@ class Coupling:
         """
         return cls(optical.model, *_orders(optical, mechanical, quadrature_order), backend=backend)
 
+    def for_mode(self, mode: Mode) -> Coupling:
+        """This Coupling with the ε that an optical mode was solved with (``Model.for_mode``).
+
+        `prepared`, `prepare_optical` and `pair` take it by themselves; `shifts` and `qnm_shifts`, which are given a field
+        and not its mode, need to be called on it.
+
+        Parameters
+        ----------
+        mode : Mode
+            An optical mode of the model.
+
+        Returns
+        -------
+        Coupling
+            For a mode of ``optics.solve(..., dispersive=True)`` a Coupling of its own, made once, which shares the
+            extension of this one; for any other mode this same object.
+        """
+        if not getattr(mode, "permittivities", None) or mode is self._mode:
+            return self
+        if self._base is not None:
+            return self._base.for_mode(mode)
+        if id(mode) not in self._of_modes:
+            own = copy.copy(self)
+            own.model, own._base, own._mode = self.model.for_mode(mode), self, mode
+            own._prepared, own._of_modes = {}, {}
+            own._extension = None  # asked of the base
+            own._take_materials()
+            self._of_modes[id(mode)] = own
+        return self._of_modes[id(mode)]
+
     @property
     def extension(self) -> Extension:
         """The extension of a displacement into the air, factorized when this is first asked for."""
+        if self._base is not None:
+            return self._base.extension
         if self._extension is None:
             self._extension = Extension(self.model, self.order_mechanics, backend=self.backend)
         return self._extension
@@ -571,7 +614,7 @@ class Coupling:
     @property
     def factorized(self) -> bool:
         """Whether the extension has been factorized (and holds its memory)."""
-        return self._extension is not None
+        return (self if self._base is None else self._base)._extension is not None
 
     def close(self) -> None:
         """Free the memory of the extension's factorizations. It is factorized again if it is needed again."""
@@ -651,6 +694,8 @@ class Coupling:
             coupling are divided by; under ``"dispersion_share"`` that added part over the denominator (0 without
             dispersive materials).
         """
+        if self.for_mode(mode) is not self:
+            return self.for_mode(mode).prepare_optical(mode)
         E = mode.field
         k2 = complex(optical_eigenvalue(mode.frequency))  # µm⁻²
         where = self.mesh.Materials("|".join(self.outside_pml))
@@ -824,7 +869,7 @@ class Coupling:
         scale = optical_omega * 1e6 * x_zpf  # dω/ω per µm of u -> rad/s per zero-point amplitude
         photoelastic_regions = self.checked_regions(photoelastic_regions)
         if factor:
-            shifts = self.shifts(
+            shifts = self.for_mode(optical).shifts(
                 optical.field,
                 prepared,
                 mechanical.field.components,
@@ -865,7 +910,9 @@ class Coupling:
             in_phase, out_of_phase = dict.fromkeys(keys, 0.0), dict.fromkeys(keys, 0.0)
         else:
             in_phase, out_of_phase = (
-                self.qnm_shifts(optical.field, prepared, components.components, extended, photoelastic_regions)
+                self.for_mode(optical).qnm_shifts(
+                    optical.field, prepared, components.components, extended, photoelastic_regions
+                )
                 for components, extended in motion["parts"]
             )
         # The complex ω̃, not Re ω: Im ω̃ · Re(dω̃/ω̃) is part of dκ. Re(c u) has the mass ∫ ρ |u|² (1 - r²), r the

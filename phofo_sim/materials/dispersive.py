@@ -42,7 +42,7 @@ from .base import (
     thermal_set,
 )
 from .expansion import ROOM_TEMPERATURE, expansion_tensor
-from .optical_data import Dispersion
+from .optical_data import Dispersion, OpticalData
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -184,6 +184,10 @@ class DispersiveMaterial(Material):
     ) -> None:
         self._build(wavelength, thermal, permittivity)
 
+    def _optical_data(self) -> OpticalData:
+        """ε against the frequency, where no permittivity was given."""
+        return type(self).dispersion
+
     def _slope(self, wavelength: float) -> complex:
         """ω ∂ε/∂ω of a metal from its data; 0 for other materials, and outside the data (with an ε that was given)."""
         data = type(self).dispersion
@@ -196,19 +200,24 @@ class DispersiveMaterial(Material):
         permittivity: complex | None,
         extra: tuple[Constant, ...] = (),
         permittivity_source: str = GIVEN,
+        optical_data: OpticalData | None = None,
         **mechanics,
     ) -> None:
-        """Set the material up: `extra` constants go before the class's own, `permittivity_source` with a given ε,
-        `mechanics` (stiffness, piezoelectric, dielectric, thermal_expansion, film_stress) to `Material`."""
+        """Set the material up: `extra` constants go before the class's own, `permittivity_source` with a given ε (and
+        `optical_data` if that ε follows the frequency all the same), `mechanics` (stiffness, piezoelectric,
+        dielectric, thermal_expansion, film_stress) to `Material`."""
         self.wavelength = wavelength
         constants = [Constant("wavelength", wavelength, "µm", "given")]
-        if permittivity is None:
+        given = permittivity is not None
+        if not given:
             permittivity = self.dispersion.permittivity(wavelength)
             shown = permittivity if permittivity.imag else permittivity.real
             constants.append(Constant("permittivity", np.round(shown, 5), "", self.dispersion.source))
         else:
             shown = complex(permittivity) if complex(permittivity).imag else complex(permittivity).real
             constants.append(Constant("permittivity", np.round(shown, 5), "", permittivity_source))
+        if optical_data is None and not given:
+            optical_data = self._optical_data()
         reference = self.thermal_sets["reference"]
         slope = self._slope(wavelength)
         if slope:
@@ -224,6 +233,7 @@ class DispersiveMaterial(Material):
             constants=constants,
             thermal=thermal_set(thermal, self.thermal_sets, self.label),
             dispersion=slope,
+            optical_data=optical_data,
             **mechanics,
         )
 

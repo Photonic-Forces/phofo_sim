@@ -5,14 +5,16 @@ BENCHMARK_DATA.md, "Materials for heat in time and nanoparticles", compares the 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ..units import SPEED_OF_LIGHT
 from .base import GIVEN, Constant, ElasticConstants, ThermalConstants
 from .dispersive import CONDUCTOR, KAYE_LABY, DispersiveSolid, named_sets, paper_set
 from .expansion import TPRC_METALS, TprcExpansion, tprc_fit
-from .optical_data import GOLD
+from .optical_data import GOLD, OpticalData
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -138,6 +140,81 @@ def gold_surface_damped(
     return complex(permittivity + wp2 / (w**2 + 1j * w * g0) - wp2 / (w**2 + 1j * w * (g0 + surface)))
 
 
+@dataclass(frozen=True)
+class SurfaceDampedGold(OpticalData):
+    """The ε against the frequency of a small gold sphere: a bulk ε with the damping at its surface (`gold_surface_damped`).
+
+    Parameters
+    ----------
+    bulk : OpticalData
+        The data of the bulk metal.
+    radius : float
+        The sphere's radius, in µm.
+    surface_damping : float
+        The constant A.
+    """
+
+    bulk: OpticalData
+    radius: float
+    surface_damping: float
+
+    @property
+    def name(self) -> str:
+        """The bulk data's name, with the radius."""
+        return f"{self.bulk.name}, a sphere of R = {self.radius * 1e3:g} nm"
+
+    @property
+    def limits(self) -> tuple[float, float]:
+        """The range of the bulk data, in µm."""
+        return self.bulk.limits
+
+    def _added(self, wavelength: complex) -> complex:
+        return gold_surface_damped(0.0, wavelength, self.radius, self.surface_damping)
+
+    def real_axis(self, wavelength: float) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a real wavelength.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+        """
+        return self.at(SPEED_OF_LIGHT / wavelength * 1e6)
+
+    def at(self, frequency: complex) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a frequency; what the surface adds, a Drude formula, at the complex frequency itself.
+
+        Parameters
+        ----------
+        frequency : complex
+            The frequency, in Hz.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+        """
+        permittivity, slope = self.bulk.at(frequency)
+        wavelength, step = SPEED_OF_LIGHT / frequency * 1e6, 1e-4  # a central difference in ln λ
+        change = self._added(wavelength * (1 + step)) - self._added(wavelength * (1 - step))
+        return permittivity + self._added(wavelength), slope - change / (2 * step)
+
+    def record(self) -> dict[str, Any]:
+        """As ``OpticalData.record``, with the record of the bulk data in it.
+
+        Returns
+        -------
+        dict
+            The record.
+        """
+        return {**super().record(), "bulk": self.bulk.record()}
+
+
 class Gold(DispersiveSolid):
     """Gold: Johnson & Christy's ε at a wavelength, its thermal and elastic constants, and α(T).
 
@@ -201,7 +278,7 @@ class Gold(DispersiveSolid):
         mechanics: ElasticConstants | str | None = "reference",
         film_stress: ArrayLike | Callable[[Any], Any] | None = None,
     ) -> None:
-        extra, source = (), GIVEN
+        extra, source, data = (), GIVEN, None
         self.radius, self._surface_damping = radius, surface_damping  # before _build: _slope needs them
         if radius is not None:
             if not radius > 0:
@@ -214,19 +291,18 @@ class Gold(DispersiveSolid):
                 f"the bulk ε with the surface damping of a sphere of R = {radius * 1e3:g} nm, A = {surface_damping:g} "
                 "(Berciaud et al., Nano Lett. 5, 515 (2005): ħΩ_p 9.0 eV, ħγ₀ 70 meV, v_F 1.4 nm/fs)"
             )
+            data = None if given else self._optical_data()
         constants, tensors = self._solid(mechanics, film_stress)
-        self._build(wavelength, thermal, permittivity, extra + constants, source, **tensors)
+        self._build(wavelength, thermal, permittivity, extra + constants, source, data, **tensors)
+
+    def _optical_data(self) -> OpticalData:
+        return GOLD if self.radius is None else SurfaceDampedGold(GOLD, self.radius, self._surface_damping)
 
     def _slope(self, wavelength: float) -> complex:
         slope = super()._slope(wavelength)
         if not slope or self.radius is None:
             return slope
-
-        def added(w: float) -> complex:
-            return gold_surface_damped(0.0, w, self.radius, self._surface_damping)
-
-        step = 1e-4  # the part of the surface damping, a Drude formula: a central difference in ln λ
-        return slope - (added(wavelength * (1 + step)) - added(wavelength * (1 - step))) / (2 * step)
+        return self._optical_data().at(SPEED_OF_LIGHT / wavelength * 1e6)[1]
 
     def _expansion(self) -> tuple[Callable, str]:
         return GOLD_EXPANSION.alpha("Au"), TPRC_METALS

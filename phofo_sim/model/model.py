@@ -30,6 +30,7 @@ To look at a model before a solve:
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING
 
 from ..mesh import outside_boundaries
@@ -48,6 +49,8 @@ if TYPE_CHECKING:
     from ..mesh import MeshSettings
     from ..mesh.report import MeshReport
     from ..physics.problem import BlochCondition
+    from ..results import Mode
+    from ..solve.driven.layers import Stack
     from ..typehints import Physics, SymmetryClass
     from .structure import PMLSpec, Structure
     from .symmetry import MirrorPlane
@@ -206,6 +209,71 @@ class Model:
     def mass_factor(self) -> int:
         """How many copies of the model make the full structure (``Structure.mass_factor``)."""
         return self.structure.mass_factor
+
+    # ------------------------------------------------------------------------- ε that follows the frequency
+    def dispersive_regions(self) -> list[str]:
+        """The regions with light whose ε follows the frequency: those of a material with ``optical_data``.
+
+        Returns
+        -------
+        list of str
+            The names of the regions.
+        """
+        return [r for r in self.optical_regions() if self.materials[r].optical_data is not None]
+
+    def at(self, frequency: complex) -> Model:
+        """This model with the ε of its materials' optical data at a frequency (``Material.at``), on the same mesh.
+
+        Parameters
+        ----------
+        frequency : complex
+            The optical frequency, in Hz.
+
+        Returns
+        -------
+        Model
+            A copy that shares the mesh and the mesh report. A material without optical data stays as it is.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is outside the data of a material.
+        """
+        moved: dict[int, Material] = {}  # a material of several regions stays one object
+        for region in self.dispersive_regions():
+            material = self.materials[region]
+            if id(material) not in moved:
+                moved[id(material)] = material.at(frequency=frequency)
+        stack = self.structure.stack
+        return self._with_materials(
+            {r: moved.get(id(m), m) for r, m in self.materials.items()}, None if stack is None else stack.at(frequency)
+        )
+
+    def for_mode(self, mode: Mode) -> Model:
+        """This model with the ε that an optical mode was solved with.
+
+        Parameters
+        ----------
+        mode : Mode
+            A mode of this model.
+
+        Returns
+        -------
+        Model
+            For a mode of ``optics.solve(..., dispersive=True)`` a copy on the same mesh, with the ε and ω ∂ε/∂ω at the
+            mode's frequency (``Mode.permittivities``); for any other mode this same object.
+        """
+        permittivities = getattr(mode, "permittivities", None)  # any object with a field and a frequency will do
+        if not permittivities:
+            return self
+        changed = {r: self.materials[r].with_permittivity(*values) for r, values in permittivities.items()}
+        return self._with_materials({**self.materials, **changed}, self.structure.stack)
+
+    def _with_materials(self, materials: dict[str, Material], stack: Stack | None) -> Model:
+        """A copy with other materials, which shares everything else (the structure is not checked again)."""
+        new, new.structure = copy.copy(self), copy.copy(self.structure)
+        new.structure.materials, new.structure.stack = materials, stack
+        return new
 
     def regions(self, *roles: str) -> list[str]:
         """Region names with the given roles.

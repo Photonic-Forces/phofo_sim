@@ -31,6 +31,7 @@ def solve(
     q_min: float = DEFAULT_Q_MIN,
     quiet: bool = False,
     strict: bool = False,
+    dispersive: bool = False,
     **solver_options: Any,
 ) -> ModeSet:
     """The optical modes of a Model near a frequency, or all of them in a frequency window.
@@ -61,6 +62,13 @@ def solve(
         No progress line.
     strict : bool, default False
         Raise instead of warning when the mesh misses its points-per-wavelength target.
+    dispersive : bool, default False
+        Take the ε of each material with optical data (`Gold`, `Aluminium`, `Drude`, the dielectrics with a dispersion;
+        ``Material.optical_data``) at each mode's own frequency, complex for a mode with loss, instead of at the
+        wavelength the material was made with. The modes nearest `near` are found with ε at `near`; then each is solved
+        again, 2 to 5 times, until its frequency and its ε agree (solve/eigen/dispersive.py). Each mode
+        keeps its ε and ω ∂ε/∂ω (``Mode.permittivities``), which g0, the mode volume and the heating then use. For a
+        metal, or a mode far from the wavelength of a material. Needs `near`, not `window`.
     **solver_options
         For the eigensolver (linalg/eigen.py): ``backend``, the direct solver (``"auto"`` or one of
         ``linalg.direct.BACKENDS``), and ``tolerance``, ARPACK's (1e-8).
@@ -74,11 +82,22 @@ def solve(
     ------
     ValueError
         If neither `near` nor `window` is given and the structure has no nominal optical frequency; if both are
-        given; or, with `strict`, if the mesh misses its points-per-wavelength target.
+        given; with `strict`, if the mesh misses its points-per-wavelength target; or, with `dispersive`, if a window is
+        given, if no material has optical data, or if `near` is outside the data of one.
+
+    Warns
+    -----
+    SimulationWarning
+        Without `dispersive`, if the ε of a metal was taken at a wavelength far from a mode's
+        (physics/optics/dispersion.py). With it, for each mode that did not settle; it is in ``ModeSet.dropped``.
 
     Examples
     --------
     >>> modes = optics.solve(model, near=194e12, n_modes=8, symmetry={"x": "pec", "y": "pec", "z": "pmc"})
+
+    The plasmons of a gold particle, each with gold's ε at its own frequency; their Q is of order 10, so keep all:
+
+    >>> plasmons = optics.solve(model, near=560e12, n_modes=4, q_min=0, dispersive=True)
     """
     from ...solve.eigen.modes import solve as solve_modes  # here: modes.py imports this package for its forms
 
@@ -93,5 +112,6 @@ def solve(
         q_min=q_min,
         quiet=quiet,
         strict=strict,
+        dispersive=dispersive,
         **solver_options,
     )

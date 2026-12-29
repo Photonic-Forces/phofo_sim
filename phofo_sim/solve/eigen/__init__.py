@@ -4,6 +4,8 @@
 
     modes.py
         What ``optics.solve`` and ``mechanics.solve`` run (physics/optics, physics/mechanics).
+    dispersive.py
+        ``optics.solve(..., dispersive=True)``: each mode with the ε of its own frequency.
     bloch.py
         ``bloch.solve``: the bands of a periodic cell, per symmetry class.
     brillouin_zone.py

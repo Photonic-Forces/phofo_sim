@@ -213,7 +213,7 @@ def from_density(
 def _energy(model: Model, mode: Mode) -> tuple[CoefficientFunction, float]:
     """(ε|E|² as a coefficient function, its integral over the model outside the PML) of an optical mode."""
     E = mode.field
-    eps = model.mesh.MaterialCF({r: m.permittivity for r, m in model.materials.items()}, default=1)
+    eps = model.mesh.MaterialCF({r: m.permittivity for r, m in model.for_mode(mode).materials.items()}, default=1)
     density = eps * (E * Conj(E)).real
     outside = model.mesh.Materials("|".join(model.regions("solid", "air")))
     with pml_set(model.mesh, None):
@@ -239,7 +239,8 @@ def optical_energy(model: Model, mode: Mode) -> float:
         The integral, in the units of the field.
     """
     total = _energy(model, mode)[1]
-    dispersive = {r: model.materials[r].dispersion for r in model.regions("solid", "air")}
+    materials = model.for_mode(mode).materials
+    dispersive = {r: materials[r].dispersion for r in model.regions("solid", "air")}
     dispersive = {r: complex(value).real for r, value in dispersive.items() if value}
     if dispersive:
         E = mode.field
@@ -326,9 +327,9 @@ def surface_absorption(
     HeatSource
         The source, normalized to 1 W absorbed by the full structure.
     """
-    eps = face_permittivity(model, boundaries)
     total = CF(0.0)
     for mode in _modes(modes):
+        eps = face_permittivity(model.for_mode(mode), boundaries)
         intensity = (mode.field * Conj(mode.field)).real
         total = total + eps * intensity / optical_energy(model, mode)
     return HeatSource(model, surface={b: total for b in boundaries}, label=f"surface absorption on {list(boundaries)}")

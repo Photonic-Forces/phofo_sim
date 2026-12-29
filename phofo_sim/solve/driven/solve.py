@@ -14,7 +14,9 @@ from ...messages import Status
 from ...model import symmetry_label
 from ...physics.mechanics.forms import reference_density
 from ...physics.mechanics.release import prestress_stress
+from ...physics.optics.dispersion import warn_if_metals_off
 from ...units import FREQUENCY_UNITS, frequency_unit
+from ..eigen.dispersive import require_optical_data
 from ..eigen.modes import grid_function, model_forms, symmetry_classes
 from . import periodic
 from .periodic import Incidence
@@ -32,7 +34,7 @@ if TYPE_CHECKING:
     from ...model import Model
     from ...physics.mechanics.release import Release
     from ...physics.problem import EigenProblem
-    from ...typehints import SymmetryClass
+    from ...typehints import Physics, SymmetryClass
     from .sources import Source
 
 DENSITY_BONUS_ORDER = 6
@@ -49,6 +51,7 @@ def solve(
     prestress: Release | Sequence[float] | None = None,
     quiet: bool = False,
     backend: str = "auto",
+    dispersive: bool = False,
 ) -> Response:
     """The response of a Model to a source at each of a list of frequencies.
 
@@ -76,6 +79,9 @@ def solve(
         No progress line.
     backend : str, default "auto"
         The direct solver, ``"auto"`` or one of ``linalg.direct.BACKENDS``.
+    dispersive : bool, default False
+        Optics: ε of every material with optical data (``Material.optical_data``) at each frequency, instead of the one
+        value it was made with (this package's docstring, "Materials whose ε follows the frequency").
 
     Returns
     -------
@@ -87,9 +93,15 @@ def solve(
     ValueError
         If the model has mirror planes and no `symmetry` is given; if `symmetry` is not one class; if the source
         gives nothing in that class (it lies outside the regions of the field, or only on its fixed degrees of
-        freedom); or if `prestress` is given for optics.
+        freedom); or if `prestress` is given for optics. With `dispersive`: for the mechanics; if no material has
+        optical data; or if a frequency is outside the data of one (before the first is solved).
     NotImplementedError
         If the model has oblique mirror planes, or is a Bloch cell.
+
+    Warns
+    -----
+    SimulationWarning
+        Without `dispersive`, for a metal whose ε was taken far from one of the frequencies (`optics.dispersion`).
 
     Examples
     --------
@@ -99,12 +111,17 @@ def solve(
     if isinstance(source, Incidence):
         if symmetry is not None or prestress is not None:
             raise ValueError("A plane wave on a periodic cell takes no symmetry class and no prestress.")
-        return periodic.solve(model, source, frequencies, order=order, quiet=quiet, backend=backend)
+        return periodic.solve(
+            model, source, frequencies, order=order, quiet=quiet, backend=backend, dispersive=dispersive
+        )
     physics = source.physics
     stress = prestress_stress(model, prestress, physics)
+    frequencies = np.atleast_1d(np.asarray(frequencies, dtype=complex))
+    models = models_at(model, frequencies, physics, dispersive)
     wave = isinstance(source, PlaneWave)
     if wave:
-        source.check(model)
+        for at_frequency, f in zip(models, frequencies) if dispersive else [(model, None)]:
+            _check_wave(source, at_frequency, f)
         own = source.symmetry_class(model)
         if symmetry is not None and dict(symmetry) != own:
             raise ValueError(f"The plane wave is in the symmetry class {own}, not {dict(symmetry)}.")
@@ -119,7 +136,6 @@ def solve(
         raise ValueError("A driven solve is in one symmetry class: give one class (a dict), not a list.")
     symmetry_class = classes[0]
     order = order or model.settings.order
-    frequencies = np.atleast_1d(np.asarray(frequencies, dtype=complex))
     started = time.perf_counter()
     label = symmetry_label(symmetry_class)
     with Status(quiet, indent=f"driven {physics}, {label}: ") as status:
@@ -130,7 +146,7 @@ def solve(
         if problem.symmetry != "complex_symmetric":
             raise NotImplementedError(f"Driven solves of {problem.symmetry} problems (Bloch cells) are not supported.")
         free = free_dof_indices(problem.space)
-        port_modes = PortModes(model, problem, free, dict(symmetry_class), order)  # kept for ports.measure
+        port_modes = PortModes(model, problem, free, dict(symmetry_class), order, dispersive)  # kept for ports.measure
         from_port = isinstance(source, PortSource)  # its b follows the port's mode, frequency by frequency
         per_frequency = from_port or wave  # a plane wave's b follows its wavelength
         rhs = None if per_frequency else right_hand_side(model, problem, source)[free]
@@ -146,12 +162,15 @@ def solve(
         try:
             for i, frequency in enumerate(frequencies):
                 prefix = step(i, len(frequencies))
+                if dispersive:
+                    status(prefix + "assembling ε at this frequency")
+                    solver.replace_m(port_modes.at(frequency)[1].m.mat)
                 if from_port:
                     status(prefix + f"the mode of {source.port}")
                     rhs = source.vector(port_modes, frequency)
                     columns.append(rhs)
                 elif wave:
-                    rhs = source.vector(model, problem, free, frequency)
+                    rhs = (source.at(frequency) if dispersive else source).vector(models[i], problem, free, frequency)
                     if i == 0 and not np.any(rhs):
                         raise ValueError(
                             "The plane wave drives nothing: no region outside the PML differs from the background."
@@ -178,7 +197,60 @@ def solve(
         np.array(residuals),
         dict(seconds=seconds, factor_gb=factor_gb, prestress=prestress is not None),
         port_modes,
+        dispersive,
     )
+
+
+def models_at(model: Model, frequencies: NDArray[np.number], physics: Physics, dispersive: bool) -> list[Model]:
+    """The model of each frequency of a driven solve.
+
+    Parameters
+    ----------
+    model : Model
+        The model.
+    frequencies : ndarray
+        The frequencies, in Hz.
+    physics : {"optics", "mechanics"}
+        The physics solved.
+    dispersive : bool
+        Whether each frequency takes the ε of the materials at that frequency.
+
+    Returns
+    -------
+    list of Model
+        ``Model.at`` of each frequency, or without `dispersive` the model itself for each.
+
+    Raises
+    ------
+    ValueError
+        With `dispersive`: for the mechanics; if no material has optical data; or if a frequency is outside it.
+
+    Warns
+    -----
+    SimulationWarning
+        Without `dispersive`, for a metal whose ε was taken far from a frequency (`optics.dispersion`).
+    """
+    if not dispersive:
+        if physics == "optics":
+            warn_if_metals_off(model, frequencies, "the light at")
+        return [model] * len(frequencies)
+    if physics != "optics":
+        raise ValueError("dispersive is for the optics.")
+    require_optical_data(model)
+    return [model.at(f) for f in frequencies]
+
+
+def _check_wave(wave: PlaneWave, model: Model, frequency: complex | None) -> None:
+    """``PlaneWave.check``; at one frequency of a dispersive solve (else None) with what to do about it."""
+    if frequency is None:
+        return wave.check(model)
+    try:
+        wave.at(frequency).check(model)
+    except ValueError as error:
+        raise ValueError(
+            f"With dispersive=True, at {frequency.real / 1e12:.6g} THz: {error} Give plane_wave the materials of the "
+            "model's background themselves (background=, substrate=), not their ε: only then does it follow the frequency."
+        ) from None
 
 
 def right_hand_side(model: Model, problem: EigenProblem, source: Source) -> np.ndarray:
@@ -249,6 +321,9 @@ class Response(SweepResponse):
     ports : PortModes
         The guided modes of the model's ports, as far as solved (``driven.ports.PortModes``). Kept as
         ``port_modes``.
+    dispersive : bool, default False
+        Whether each frequency was solved with the ε of the materials at that frequency (`model_at`; the M of each:
+        ``port_modes.at(frequency)[1].m``). `problem` then holds the M of the model's own ε, used at none of them.
 
     Attributes
     ----------
@@ -276,7 +351,9 @@ class Response(SweepResponse):
         residuals: NDArray[np.floating],
         info: dict[str, Any],
         ports: PortModes,
+        dispersive: bool = False,
     ) -> None:
+        self.dispersive = dispersive
         self.model, self.problem, self.source = model, problem, source
         self.physics = problem.physics
         self.symmetry, self.order = symmetry, order

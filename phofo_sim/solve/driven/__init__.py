@@ -16,6 +16,15 @@ right-hand side: (A - λM) x = b, factorized once per frequency (linalg/linear.p
 eigenpair residual to fall back on, so the residual ``|(A - λM) x - b| / |b|`` of each solve is its guard, and it
 warns above 1e-8.
 
+Materials whose ε follows the frequency. By default ε is each material's one value, taken at the wavelength it was made
+with, at every frequency of the solve; a metal for which that is far off gives a warning. With
+``driven.solve(..., dispersive=True)`` every material with optical data (``Material.optical_data``: the metals, silicon,
+the glasses, `Drude`) has the ε of its data at each frequency, in M, in the background of a plane wave, in the layers of a
+periodic cell, in the modes of the ports and in what is measured (``response.model_at(i)`` is the model as it was solved).
+A frequency outside the data is refused before the first solve; one with an imaginary part takes ε continued to it
+(materials/optical_data.py). Only M is assembled again and the ordering of the factorization is kept, so a sweep takes
+little longer. ``modal.project`` and ``modal.aaa`` need one ε for all frequencies and refuse such a response.
+
 ``driven.plane_wave`` is the function. The module that defines it, plane_wave.py, has the same name, and the function
 hides it as an attribute of this package. The module's public names are here (``driven.PlaneWave``,
 ``driven.cross_sections``, ``driven.total_field``, ``driven.absorbed_density``, ``driven.heat_source``); its

@@ -25,8 +25,8 @@ each over the model outside the PML, times its mirror images. A cross section is
 incident wave in the medium it comes from, I₀ = ½ n ``|E₀|²`` / Z₀. The absorbed power density q = ½ ω ε₀ Im ε ``|E|²``
 heats: `heat_source` hands it to ``thermal`` (``thermal.from_density``).
 
-The time dependence is exp(-iωt), as for every driven source; ε is each material's one value, at every frequency of
-the solve.
+The time dependence is exp(-iωt), as for every driven source. ε is each material's one value at every frequency of the
+solve, or with ``driven.solve(..., dispersive=True)`` that at each frequency, of the model and of the background.
 
 Mirror planes: a plane wave whose direction lies in a mirror plane, polarized along its normal or within it, is odd
 (PEC) or even (PMC) about it; `PlaneWave.symmetry_class` gives the class, and ``driven.solve`` takes it when no
@@ -41,7 +41,7 @@ is not, such as ``UNIT_TOLERANCE``, comes with ``from phofo_sim.solve.driven.pla
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -66,7 +66,7 @@ if TYPE_CHECKING:
     from ngsolve import CoefficientFunction
     from numpy.typing import ArrayLike, NDArray
 
-    from ...materials import Material
+    from ...materials import Material, OpticalData
     from ...model import Model
     from ...physics.problem import EigenProblem
     from ...physics.thermal.sources import HeatSource
@@ -144,6 +144,9 @@ class PlaneWave:
         The height z₀ of the interface, in µm.
     description : str
         One line, for tables.
+    optical_data : tuple of (OpticalData or None), default (None, None)
+        The ε against the frequency of the media `above` and `below` (``Material.optical_data``); None for one that is the
+        same at every frequency. For `at`.
 
     Attributes
     ----------
@@ -160,8 +163,38 @@ class PlaneWave:
     below: complex | None
     interface: float
     description: str
+    optical_data: tuple[OpticalData | None, OpticalData | None] = (None, None)
     physics: str = field(default="optics", init=False)
     regions: None = field(default=None, init=False)
+
+    def at(self, frequency_hz: complex) -> PlaneWave:
+        """The wave with its background at the ε of its optical data at a frequency.
+
+        Parameters
+        ----------
+        frequency_hz : complex
+            The frequency, in Hz.
+
+        Returns
+        -------
+        PlaneWave
+            The same wave; this same object if no medium of the background has optical data.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is outside the data of a medium, or (a real one) if a medium absorbs there.
+        """
+        if not any(self.optical_data):
+            return self
+        media = []
+        for value, data, what in zip((self.above, self.below), self.optical_data, ("background", "substrate")):
+            if data is not None:
+                value = data.at(frequency_hz)[0]
+                if complex(frequency_hz).imag == 0:  # continued to a complex frequency, ε is complex without loss
+                    value = _permittivity(value, what)
+            media.append(value)
+        return replace(self, above=media[0], below=media[1])
 
     @property
     def layered(self) -> bool:
@@ -461,7 +494,8 @@ def plane_wave(
     description = (
         f"plane wave along {_vector(d)}, E along {_vector(p)}, |E₀| {amplitude:g} V/m, in ε = {above.real:g}{where}"
     )
-    return PlaneWave(d, p, float(amplitude), above, below, float(interface), description)
+    data = tuple(getattr(medium, "optical_data", None) for medium in (background, substrate))
+    return PlaneWave(d, p, float(amplitude), above, below, float(interface), description, data)
 
 
 def total_field(response: Response, i: int) -> CoefficientFunction:
@@ -479,8 +513,7 @@ def total_field(response: Response, i: int) -> CoefficientFunction:
     ngsolve.CoefficientFunction
         E, a 3-vector.
     """
-    wave = _wave(response)
-    return response.field(i) + wave.incident(response.frequencies[i])
+    return response.field(i) + _wave(response, i).incident(response.frequencies[i])
 
 
 def absorbed_density(response: Response, i: int) -> CoefficientFunction:
@@ -499,7 +532,7 @@ def absorbed_density(response: Response, i: int) -> CoefficientFunction:
         The density q, as a coefficient function of position (µm); 0 in lossless regions.
     """
     omega = 2 * np.pi * response.frequencies[i].real
-    return 0.5 * omega * units.VACUUM_PERMITTIVITY * loss_density(response.model, total_field(response, i))
+    return 0.5 * omega * units.VACUUM_PERMITTIVITY * loss_density(response.model_at(i), total_field(response, i))
 
 
 def cross_sections(response: Response) -> dict[str, NDArray[np.floating]]:
@@ -515,23 +548,23 @@ def cross_sections(response: Response) -> dict[str, NDArray[np.floating]]:
     dict of str to ndarray of float
         ``"absorption"``, ``"extinction"``, ``"scattering"``, in µm², one value per frequency (module docstring).
     """
-    wave = _wave(response)
+    _require_wave(response)
     model = response.model
     outside = outside_pml(model)
-    contrast = model_permittivity(model) - wave.background_permittivity()
     order = 2 * response.order + POWER_BONUS_ORDER
     images = model.mass_factor * 1e-18  # µm³ -> m³, every mirror image
-    absorbed, extinguished = [], []
+    absorption, extinction = (np.empty(len(response.frequencies)) for _ in range(2))
     with pml_set(model.mesh, None):
         for i, frequency in enumerate(response.frequencies):
+            wave, at_frequency = _wave(response, i), response.model_at(i)
+            contrast = model_permittivity(at_frequency) - wave.background_permittivity()
             E, E_b = total_field(response, i), wave.incident(frequency)
             omega = 2 * np.pi * frequency.real
-            lost = Integrate(loss_density(model, E), model.mesh, order=order, definedon=outside)
+            lost = Integrate(loss_density(at_frequency, E), model.mesh, order=order, definedon=outside)
             work = Integrate(contrast * (E * Conj(E_b)), model.mesh, order=order, definedon=outside)
-            absorbed.append(0.5 * omega * units.VACUUM_PERMITTIVITY * float(np.real(lost)) * images)
-            extinguished.append(0.5 * omega * units.VACUUM_PERMITTIVITY * complex(work).imag * images)
-    to_area = 1e12 / wave.intensity()  # W -> µm² at I₀
-    absorption, extinction = np.array(absorbed) * to_area, np.array(extinguished) * to_area
+            to_area = 1e12 / wave.intensity()  # W -> µm² at I₀
+            absorption[i] = 0.5 * omega * units.VACUUM_PERMITTIVITY * float(np.real(lost)) * images * to_area
+            extinction[i] = 0.5 * omega * units.VACUUM_PERMITTIVITY * complex(work).imag * images * to_area
     return {"absorption": absorption, "extinction": extinction, "scattering": extinction - absorption}
 
 
@@ -563,20 +596,23 @@ def heat_source(response: Response, i: int, regions: Sequence[str] | None = None
 
     model = response.model
     if regions is None:
-        pml = set(pml_regions(model))
-        regions = [
-            r for r in model.optical_regions() if r not in pml and complex(model.materials[r].permittivity).imag > 0
-        ]
+        pml, materials = set(pml_regions(model)), response.model_at(i).materials
+        regions = [r for r in model.optical_regions() if r not in pml and complex(materials[r].permittivity).imag > 0]
     if not regions:
         raise ValueError("No region of the model absorbs (no ε with an imaginary part outside the PML).")
     f = response.frequencies[i].real
     return from_density(model, absorbed_density(response, i), regions, label=f"plane wave at {f / 1e12:.6g} THz")
 
 
-def _wave(response: Response) -> PlaneWave:
+def _wave(response: Response, i: int) -> PlaneWave:
+    """The plane wave of a response, with its background as it was at ``frequencies[i]``."""
+    _require_wave(response)
+    return response.source.at(response.frequencies[i]) if response.dispersive else response.source
+
+
+def _require_wave(response: Response) -> None:
     if not isinstance(response.source, PlaneWave):
         raise ValueError("This needs a driven solve with a plane wave as its source (driven.plane_wave).")
-    return response.source
 
 
 def _same(value: complex, background: complex) -> bool:

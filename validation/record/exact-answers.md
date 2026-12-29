@@ -309,8 +309,56 @@ with Δε = -ε² (p11 + 2 p12) d ln R of the strain (p11 = 0.12, p12 = 0.27, an
   1 when seen from its neighbour. The photoelastic term conjugated ε² with the motion, which turned its phase.
 - **The conjugated products of the real g0** are not exact for so leaky a mode (Q 2 at the fixed ε): its photoelastic term is
   0.585, its surface form −0.201. For a plasmon take ``dissipative=True``: ``g_omega`` is over the norm of the mode.
-- **Not covered**: what strain does to the ε of a metal (`Gold` and `Aluminium` have no photoelastic constants), and the
-  mode itself, which is solved with ε at one frequency.
+- **Not covered**: what strain does to the ε of a metal (`Gold` and `Aluminium` have no photoelastic constants). The mode
+  itself was solved with ε at one frequency here; with ε(ω) it is in the next section.
+
+## Modes and spectra with ε(ω)
+
+29 December 2026 (office desktop; tests/test_dispersive.py, and longer runs of the same models). ``optics.solve(...,
+dispersive=True)`` and ``driven.solve(..., dispersive=True)`` against the exact sphere, ε following the frequency in both.
+
+**Result: pass.** The dipole plasmon of a Drude sphere (radius 0.5 µm, ε∞ = 1, 3% damping, ε = -2.50 - 0.17i at the mode; an
+octant, the PML 2 µm thick from 1 µm, strength 3j) against the root of the Mie resonance condition with ε at the complex
+frequency of the root itself, 41.44195 - 1.63788i THz, Q 12.651:
+
+| elements, order | unknowns | f (THz) | Q | error of the complex frequency |
+| --- | --- | --- | --- | --- |
+| 963, 2 | 9,012 | 41.4124 | 12.877 | 1.0e-3 |
+| 963, 3 | 23,496 | 41.4394 | 12.648 | 6.3e-5 |
+| 963, 4 | 48,535 | 41.4424 | 12.657 | 2.0e-5 |
+| 2484, 3 | 60,880 | 41.4411 | 12.648 | 2.1e-5 |
+
+- **The start hardly matters, within about 5%.** From 0.95, 0.96, 1.04 and 1.05 times the frequency the same mode comes out, to
+  1e-7. From 0.93 and 1.08 the first solve, with ε at that frequency, has no plasmon near it: it finds static fields
+  only, and says so.
+- **Measured data.** A gold sphere of radius 50 nm in ε = 1.777, Johnson & Christy's ε continued to the complex frequency to
+  first order, in the solve and in the Mie condition alike: 526.6635 - 56.9902i THz (569 nm, Q 4.62), solved to 3.1e-6
+  (92,712 unknowns, order 3). This tests the solve, not the continuation. What the continuation costs is known for a Drude
+  metal only, which has ε at both: 0.3% of the frequency at Q 10.9. It goes as 1/Q², so expect 1 to 2% at Q 4.6.
+- **The coupling to it.** The shift of the Drude plasmon under a dilation, from the ε of the mode, is that of the exact poles of
+  a smaller and a larger sphere within 5e-3.
+
+The spectrum of that gold sphere in water, gold and water each with the ε of its data at each wavelength, against the Mie
+series with the same ε (a quarter model, 111,488 unknowns, order 3, one mesh):
+
+| λ (µm) | Q_abs, Mie | error | Q_ext, Mie | error | Q_abs with ε of 0.53 µm throughout |
+| --- | --- | --- | --- | --- | --- |
+| 0.45 | 2.0611 | −1.7e-5 | 3.1126 | −0.7e-5 | +1.4% |
+| 0.50 | 2.2895 | −0.9e-5 | 3.3726 | −0.3e-5 | +5.0% |
+| 0.53 | 2.6294 | −1.2e-5 | 4.9784 | −0.7e-5 | the same |
+| 0.56 | 2.5685 | +0.9e-5 | 6.7620 | +1.1e-5 | +12% |
+| 0.60 | 1.3721 | +6.6e-5 | 5.5436 | +4.0e-5 | 2.3 times |
+| 0.70 | 0.1670 | −8.1e-5 | 1.3557 | −5.4e-5 | 22 times |
+
+- **Periodic cells and ports** are checked with a film of a Drude material on silica (R and T of the transfer matrix within
+  5e-3 at smoke, order 3) and with a silicon strip (the port's mode as of the model made at that frequency, 1e-9).
+- **Several modes.** Five modes of a silicon strip in a metal box, 201 to 277 THz, each settle at silicon's ε at their own
+  frequency: solving the model made with that ε gives the same frequency to 1e-6. One ε for all puts them up to 1.2% off.
+- **Without** ``dispersive=True`` nothing changes: modes, cross sections, a periodic cell and a port give the numbers of the code
+  before it, to 2e-11 or better.
+- **A linearized solve was tried and dropped.** With ε's slope in the pencil the plasmon would be found from any start, but the
+  modes nearest it were then the metal surface's own, at the scale of the mesh (Q near f/γ, no light in the PML), and the
+  plasmon was not among the three asked for.
 
 ## Complex coupling: what g_κ needs
 

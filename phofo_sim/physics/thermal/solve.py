@@ -283,7 +283,7 @@ class _Fields:
             (rad/s) for the field with the DOF vector ``values`` (``f @ modes.vectors`` for every thermal mode).
         """
         state = getattr(self, "state", None)
-        model, problem = self.model, self.problem
+        model, problem = self.model.for_mode(mode), self.problem
         mesh, E = model.mesh, mode.field
         with pml_set(mesh, None):
             intensity = (E * Conj(E)).real
@@ -310,6 +310,7 @@ def _optical_shift(
 ) -> complex:
     """dω (rad/s) of an optical mode for an index change Δn(r): -ω ∫ ε (Δn / n) |E|² / `optical_energy`, outside the PML.
     change(region) gives Δn there (a coefficient function), or None for no change."""
+    model = model.for_mode(mode)
     mesh, E = model.mesh, mode.field
     with pml_set(mesh, None):
         intensity = (E * Conj(E)).real

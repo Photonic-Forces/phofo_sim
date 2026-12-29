@@ -31,6 +31,29 @@ def _class_of(response: Response, mode: Mode) -> bool:
     )
 
 
+def require_one_permittivity(response: Response, what: str) -> None:
+    """Raise for a response whose ε followed the frequency (``driven.solve(..., dispersive=True)``).
+
+    Parameters
+    ----------
+    response : Response
+        The driven response.
+    what : str
+        What needs one ε for all frequencies, for the message.
+
+    Raises
+    ------
+    ValueError
+        If the response is dispersive.
+    """
+    if response.dispersive:
+        raise ValueError(
+            f"{what} needs a response with one ε for all frequencies: with dispersive=True the matrix M changes with the "
+            "frequency, and the response is no sum over the modes of one eigenproblem. For the resonances use "
+            "optics.solve(..., dispersive=True); or solve the sweep without dispersive over a range where ε hardly changes."
+        )
+
+
 def _vector(response: Response, mode: Mode) -> np.ndarray:
     """The mode's coefficients on the response's free DOF, after checking that it is a mode of the same problem."""
     if mode.physics != response.physics:
@@ -39,6 +62,11 @@ def _vector(response: Response, mode: Mode) -> np.ndarray:
         raise ValueError(
             f"Mode {mode.number} is in the class {mode.symmetry_label}, the response in "
             f"{symmetry_label(response.symmetry)}: a mode of another class has no part in it."
+        )
+    if mode.permittivities:
+        raise ValueError(
+            f"Mode {mode.number} was solved with dispersive=True, at an ε of its own: it is no mode of the response's "
+            "matrices. Solve the modes without it, at the ε of the response."
         )
     values = mode.field.vec.FV().NumPy()
     if len(values) != response.problem.space.ndof:
@@ -166,8 +194,9 @@ def project(response: Response, modes: ModeSet | Sequence[Mode]) -> Projection:
     ------
     ValueError
         If a mode is of another physics, of another symmetry class, or has another number of degrees of freedom
-        than the response.
+        than the response; or if the response or a mode was solved with ``dispersive=True``.
     """
+    require_one_permittivity(response, "modal.project")
     vectors = np.column_stack([_vector(response, mode) for mode in modes])
     mass = matvec_on_free_dofs(response.problem.m.mat, response.free_dofs)
     massed = np.column_stack([mass(vectors[:, n]) for n in range(vectors.shape[1])])  # M x_n

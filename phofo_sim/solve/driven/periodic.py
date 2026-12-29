@@ -65,6 +65,7 @@ from ...messages import Status, warn
 from ...model.symmetry import independent_vectors
 from ...model.symmetry import reciprocal_vectors as lattice_reciprocal
 from ...units import FREQUENCY_UNITS, frequency_unit
+from ..eigen.dispersive import with_materials_of
 from ..eigen.modes import grid_function, model_forms, optical_model_space
 from .layers import checked_side, p_direction, s_direction, z_wavenumber
 from .scattered import (
@@ -73,6 +74,7 @@ from .scattered import (
     integrate_outside_pml,
     loss_density,
     model_permittivity,
+    pml_regions,
     regions_outside_pml,
     source_vector,
     wavenumber,
@@ -531,6 +533,7 @@ def solve(
     order: int | None = None,
     quiet: bool = False,
     backend: str = "auto",
+    dispersive: bool = False,
 ) -> PeriodicResponse:
     """The response of a periodic cell to a plane wave at each of a list of frequencies.
 
@@ -550,6 +553,9 @@ def solve(
         No progress line.
     backend : str, default "auto"
         The direct solver, ``"auto"`` or one of ``linalg.direct.BACKENDS``.
+    dispersive : bool, default False
+        Optics: ε of every material with optical data (``Material.optical_data``) at each frequency, instead of the one
+        value it was made with (this package's docstring, "Materials whose ε follows the frequency").
 
     Returns
     -------
@@ -561,23 +567,32 @@ def solve(
     ValueError
         If the model has no stack or no two in-plane lattice vectors; if there is no frequency or one is not
         real; or if the wave does not travel in the medium it comes from at one of them (a fixed k∥ beyond n k₀).
-        Every frequency is checked before the first is solved.
+        Every frequency is checked before the first is solved. With `dispersive` also if no material has optical data, if
+        a frequency is outside the data of one, or if the outer media of the `Stack` do not follow those of the model.
     NotImplementedError
         If the model has mirror planes.
 
     Warns
     -----
     SimulationWarning
-        If an order comes back from the PML with more than `PML_RETURN_WARNING` of the incident amplitude.
+        If an order comes back from the PML with more than `PML_RETURN_WARNING` of the incident amplitude. Without
+        `dispersive`, for a metal whose ε was taken far from one of the frequencies (`optics.dispersion`).
     """
-    cell = _Cell.of(model)
+    from .solve import models_at  # here: solve.py imports this module
+
+    _Cell.of(model)  # raises for a model that is no periodic cell
     frequencies = np.atleast_1d(np.asarray(frequencies, dtype=complex))
     if not len(frequencies):
         raise ValueError("No frequencies given.")
     if np.any(frequencies.imag != 0):
         raise ValueError("A plane wave on a periodic cell is solved at real frequencies only.")
     frequencies = frequencies.real
-    backgrounds = [wave.background(cell.stack, f) for f in frequencies]  # raises before any solve
+    models = models_at(model, frequencies, "optics", dispersive)
+    if dispersive:
+        for at_frequency, f in zip(models, frequencies):
+            _check_outer_media(at_frequency, f)
+    cells = [_Cell.of(at_frequency) for at_frequency in models]
+    backgrounds = [wave.background(cell.stack, f) for cell, f in zip(cells, frequencies)]  # raises before any solve
     element_order = order or model.settings.order
     started = time.perf_counter()
     found, assembled = [], None
@@ -585,12 +600,19 @@ def solve(
         try:
             for i, background in enumerate(backgrounds):
                 prefix = step(i, len(frequencies))
-                if assembled is None or not np.array_equal(assembled.k_parallel, background.k_parallel):
+                again = assembled is None or not np.array_equal(assembled.k_parallel, background.k_parallel)
+                if dispersive and not again:  # A stays; a Hermitian problem may have become lossy
+                    again = assembled.problem.symmetry == "hermitian"
+                    if not again:
+                        status(prefix + "assembling ε at this frequency")
+                        assembled.problem = with_materials_of(models[i], assembled.problem)
+                        assembled.solver.replace_m(assembled.problem.m.mat)
+                if again:
                     if assembled is not None:
                         assembled.close()
                     status(prefix + "assembling")
-                    assembled = _assemble(model, background.k_parallel, element_order, backend)
-                found.append(_solve_at(model, cell, background, assembled, element_order, status, prefix))
+                    assembled = _assemble(models[i], background.k_parallel, element_order, backend)
+                found.append(_solve_at(models[i], cells[i], background, assembled, element_order, status, prefix))
         finally:
             if assembled is not None:
                 assembled.close()
@@ -610,9 +632,25 @@ def solve(
         [r.orders for r in found],
         np.array([r.absorption for r in found]),
         dict(seconds=seconds, factor_gb=[r.factor_gb for r in found]),
+        dispersive,
     )
     response.warn_if_pml_returns()
     return response
+
+
+def _check_outer_media(model: Model, frequency: float) -> None:
+    """Raise if the half-spaces or the PML of a cell at one frequency are not of the media of its Stack there."""
+    stack = model.structure.stack
+    wanted = dict.fromkeys(pml_regions(model), stack.permittivities)
+    wanted.update({stack.below_region: stack.permittivities[:1], stack.above_region: stack.permittivities[-1:]})
+    for region, media in wanted.items():
+        eps = complex(model.materials[region].permittivity)
+        if not any(abs(eps - value) <= 1e-9 * abs(value) for value in media):
+            raise ValueError(
+                f"With dispersive=True the region {region!r} has ε = {eps:.6g} at {frequency / 1e12:.6g} THz, and the "
+                f"Stack {', '.join(f'{complex(value):.6g}' for value in media)}: give the Stack the optical data of its "
+                "media (Stack(optical_data=...), from Material.optical_data), as geom.metasurface does."
+            )
 
 
 def _assemble(model: Model, k_parallel: NDArray[np.floating], element_order: int, backend: str) -> _Assembled:
@@ -815,6 +853,8 @@ class PeriodicResponse(SweepResponse):
         The absorptance at each frequency.
     info : dict
         ``seconds`` and ``factor_gb`` of each frequency.
+    dispersive : bool, default False
+        Whether each frequency was solved with the ε of the materials, and of the stack, at that frequency.
     """
 
     physics = "optics"
@@ -833,7 +873,9 @@ class PeriodicResponse(SweepResponse):
         orders: list[list[Order]],
         absorption: NDArray[np.floating],
         info: dict,
+        dispersive: bool = False,
     ) -> None:
+        self.dispersive = dispersive
         self.model, self.wave, self.order = model, wave, order
         self.source = wave
         self.frequencies, self.k_parallel, self.phases = frequencies, k_parallel, phases
@@ -846,9 +888,14 @@ class PeriodicResponse(SweepResponse):
         return 2 * np.pi / np.array([wavenumber(f) for f in self.frequencies])
 
     def _sum(self, side: str) -> NDArray[np.floating]:
-        if not self.model.structure.stack.transparent(side):
-            return np.full(len(self), np.nan)  # an absorbing half-space: nothing is measured there
-        return np.array([sum(o.efficiency for o in found if o.side == side) for found in self.orders])
+        sums = np.array([sum(o.efficiency for o in found if o.side == side) for found in self.orders], dtype=float)
+        # an absorbing half-space: nothing is measured there
+        return np.where([stack.transparent(side) for stack in self._stacks()], sums, np.nan)
+
+    def _stacks(self) -> list[Stack]:
+        """The stack at each frequency."""
+        stack = self.model.structure.stack
+        return [stack.at(f) for f in self.frequencies] if self.dispersive else [stack] * len(self)
 
     @property
     def reflectance(self) -> NDArray[np.floating]:
@@ -862,15 +909,12 @@ class PeriodicResponse(SweepResponse):
 
     @property
     def closed(self) -> bool:
-        """Whether both half-spaces are transparent, so that ΣR + ΣT + A = 1 is a check (`balance`)."""
-        stack = self.model.structure.stack
-        return stack.transparent("above") and stack.transparent("below")
+        """Whether both half-spaces are transparent at every frequency, so that ΣR + ΣT + A = 1 (`balance`)."""
+        return all(stack.transparent("above") and stack.transparent("below") for stack in self._stacks())
 
     @property
     def balance(self) -> NDArray[np.floating]:
         """ΣR + ΣT + A: 1 for an exact solution; nan when a half-space absorbs (what enters it is not counted)."""
-        if not self.closed:
-            return np.full(len(self), np.nan)
         return self.reflectance + self.transmittance + self.absorption
 
     def _order(self, i: int, side: str, m: int, n: int) -> Order | None:
@@ -950,7 +994,7 @@ class PeriodicResponse(SweepResponse):
         scattered = grid_function(space, self.solutions[:, i], self.free_dofs)
         if not total:
             return scattered
-        return scattered + self.wave.background(self.model.structure.stack, self.frequencies[i]).coefficient()
+        return scattered + self.wave.background(self._stacks()[i], self.frequencies[i]).coefficient()
 
     def pml_returns(self) -> list[PMLReturn]:
         """The orders, travelling or evanescent, that the PML sends back with more than `PML_RETURN_WARNING`.
@@ -965,13 +1009,13 @@ class PeriodicResponse(SweepResponse):
             Every such order at every frequency, the largest `error` first. An order the pattern does not excite
             is among them with an amplitude near 0.
         """
-        stack = self.model.structure.stack
-        sides = pml_sides(self.model, stack)
+        stacks = self._stacks()
+        sides = pml_sides(self.model, self.model.structure.stack)
         reciprocal = reciprocal_vectors(list(self.model.structure.lattice.values()))
         intorder = 2 * self.order + PROJECTION_BONUS_ORDER
         found = []
         for i, (frequency, k_par) in enumerate(zip(self.frequencies, self.k_parallel)):
-            k0 = float(wavenumber(frequency))
+            k0, stack = float(wavenumber(frequency)), stacks[i]
             candidates = []
             for side, pml in sides.items():
                 if not stack.transparent(side):

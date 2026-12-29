@@ -15,7 +15,7 @@ import numpy as np
 
 from ..messages import warn
 from .base import GIVEN, Constant, Material, ThermalConstants
-from .optical_data import SILICON_VISIBLE
+from .optical_data import SILICON_VISIBLE, OpticalData
 from .tensors import cubic_voigt_matrix, proper_rotation, rotate_voigt, rotate_voigt_about_z
 
 if TYPE_CHECKING:
@@ -281,6 +281,55 @@ def silicon_visible_permittivity(wavelength: float, T: float = 300.0) -> complex
             "Silicon a permittivity of its own for another temperature (k rises steeply with T in the visible)."
         )
     return SILICON_VISIBLE.permittivity(wavelength)
+
+
+@dataclass(frozen=True)
+class SiliconOptics(OpticalData):
+    """Silicon's ε against the frequency at one temperature, as `Silicon` takes it.
+
+    Green's table below 1.1 µm, with its absorption, and the fits for n from there.
+
+    Parameters
+    ----------
+    T : float
+        The temperature, in K.
+    name : str, default "silicon"
+        For messages.
+    limits : (float, float)
+        The vacuum wavelengths it holds for, in µm.
+    """
+
+    T: float
+    name: str = "silicon"
+    limits: tuple[float, float] = (SILICON_VISIBLE.limits[0], _FREY_VALID_WAVELENGTH[1])
+
+    def real_axis(self, wavelength: float) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a real wavelength.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+
+        Raises
+        ------
+        ValueError
+            If the wavelength is outside `limits`.
+        """
+        low, high = self.limits
+        if not low <= wavelength <= high:
+            raise ValueError(f"Silicon's data run from {low:g} to {high:g} µm, and {wavelength:.4g} µm is outside.")
+        if wavelength < _FREY_VALID_WAVELENGTH[0]:
+            return silicon_visible_permittivity(wavelength, self.T), SILICON_VISIBLE.slope(wavelength)
+        # a difference in ln λ, central but for the ends of the fit
+        a, b = max(wavelength * (1 - 1e-4), _FREY_VALID_WAVELENGTH[0]), min(wavelength * (1 + 1e-4), high)
+        n, n_a, n_b = (silicon_refractive_index(w, self.T) for w in (wavelength, a, b))
+        return complex(n**2), complex(-(n_b**2 - n_a**2) / np.log(b / a))
 
 
 def silicon_elastic_constants(T: float = 295.0) -> tuple[float, float, float]:
@@ -1051,6 +1100,7 @@ class Silicon(Material):
         ]
 
         # optics
+        optical_data = SiliconOptics(T) if permittivity is None and optics == "auto" else None
         if permittivity is None and optics == "duh2020":
             permittivity = silicon_duh_permittivity(T)
             constants.append(
@@ -1131,4 +1181,5 @@ class Silicon(Material):
             thermal=thermal,
             dielectric=SILICON_DIELECTRIC,
             thermal_expansion=partial(silicon_expansions, source=expansion),
+            optical_data=optical_data,
         )

@@ -28,7 +28,7 @@ Lengths in µm, k in µm⁻¹, fields in V/m, time dependence exp(−iωt).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 
     from ngsolve import CoefficientFunction
     from numpy.typing import ArrayLike, NDArray
+
+    from ...materials import OpticalData
 
 GRAZING_LIMIT = 1e-6
 """|k_z| / (n k₀) below which a wave in an outer medium counts as grazing: its power flux through z vanishes and
@@ -60,17 +62,21 @@ class Stack:
         lit from below, the reflected) orders are measured.
     above_region : str, default "superstrate"
         The same in the top half-space.
+    optical_data : tuple of (OpticalData or None), default ()
+        The ε against the frequency of each medium (``Material.optical_data``), None for one that is the same at every
+        frequency; empty: all of them are. For `at`.
 
     Raises
     ------
     ValueError
-        If the interfaces do not increase, or the number of permittivities is not one more.
+        If the interfaces do not increase, or the number of permittivities, or of optical data, is not one more.
     """
 
     interfaces: tuple[float, ...]
     permittivities: tuple[complex, ...]
     below_region: str = "substrate"
     above_region: str = "superstrate"
+    optical_data: tuple[OpticalData | None, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "interfaces", tuple(float(z) for z in self.interfaces))
@@ -84,6 +90,26 @@ class Stack:
                 f"{len(self.interfaces)} interfaces need {len(self.interfaces) + 1} permittivities (the media from "
                 f"the bottom up), not {len(self.permittivities)}."
             )
+        if self.optical_data and len(self.optical_data) != len(self.permittivities):
+            raise ValueError(f"{len(self.permittivities)} media, but the optical data of {len(self.optical_data)}.")
+
+    def at(self, frequency: complex) -> Stack:
+        """The stack with the ε of its optical data at a frequency.
+
+        Parameters
+        ----------
+        frequency : complex
+            The frequency, in Hz.
+
+        Returns
+        -------
+        Stack
+            The same layers; this same object without optical data.
+        """
+        if not any(self.optical_data):
+            return self
+        moved = [e if d is None else d.at(frequency)[0] for e, d in zip(self.permittivities, self.optical_data)]
+        return replace(self, permittivities=tuple(moved))
 
     def transparent(self, side: str) -> bool:
         """Whether a half-space is lossless with ε > 0: light travels in it, and orders are measured there.
