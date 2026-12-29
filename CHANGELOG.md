@@ -14,6 +14,14 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (29 December 2026) The surface form of g0's moving boundary (``g_mb_surface``, the check beside the
+  volume form) takes 1/ε of a region with a negative ε as it is; seen from its neighbour it was taken as 1, which gave
+  the wrong sign for a metal. The volume form, the value used, did not have this.
+
+- **changes results** (29 December 2026) The photoelastic and electro-optic terms of g0 no longer conjugate ε² with the
+  mechanical motion. It turned the phase of the terms of a lossy material (complex ε) by 4 Im ε / Re ε, which moves
+  g_κ; for a real ε nothing changes.
+
 - **changes results** (24 December 2026) `Gold`, `Aluminium`, `FusedSilica`, `Sapphire` and `SiliconNitride` are solids:
   they have E and ν (sapphire its stiffness) beside their light and heat, where only the separate `electrode_metal`,
   `thermal_oxide` and `sapphire_crystal` had them. A region of one now moves in the mechanics, is clamped on its `outer`

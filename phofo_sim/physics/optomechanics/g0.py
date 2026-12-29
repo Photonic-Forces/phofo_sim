@@ -157,7 +157,6 @@ from ngsolve import (
     Grad,
     GridFunction,
     Id,
-    IfPos,
     TaskManager,
     Trace,
     VectorH1,
@@ -1022,7 +1021,7 @@ class Coupling:
         return sum(
             complex(
                 integrate(
-                    left * (Conj(self._permittivity_change(r, components)) * E),
+                    left * (self._of_conjugate_motion(r, self._permittivity_change(r, components)) * E),
                     self.mesh,
                     order=self.overlap_order,
                     definedon=self.mesh.Materials(r),
@@ -1039,7 +1038,8 @@ class Coupling:
         return sum(
             complex(
                 integrate(
-                    Conj(E) * (Conj(electro_optic_change(self.model.materials[r], potential)) * E),
+                    Conj(E)
+                    * (self._of_conjugate_motion(r, electro_optic_change(self.model.materials[r], potential)) * E),
                     self.mesh,
                     order=self.overlap_order,
                     definedon=self.mesh.Materials(r),
@@ -1047,6 +1047,12 @@ class Coupling:
             )
             for r in regions
         )
+
+    def _of_conjugate_motion(self, region: str, change: CoefficientFunction) -> CoefficientFunction:
+        """The Δε of the complex conjugated motion, from the Δε = ε² (...) of the motion, which is linear in it with
+        real constants: conj(Δε) would conjugate the ε² of a lossy material too."""
+        square = complex(self.model.materials[region].permittivity) ** 2
+        return Conj(change) if square.imag == 0 else square / square.conjugate() * Conj(change)
 
     def _permittivity_change(self, region: str, components: Sequence[CoefficientFunction]) -> CoefficientFunction:
         """Δε = -ε² p S of one solid region, as a 3 x 3 coefficient function (`permittivity_change`)."""
@@ -1076,11 +1082,10 @@ class Coupling:
         n = specialcf.normal(3)  # outward normal of the element: the down side
         E_n = E * n
         E_t = E - E_n * n
-        # ε of the neighbour, and the same kept from 0 on outside faces (Other() is 0 there) for 1/ε
-        eps, other, other_nonzero = eps_real, eps_real.Other(), _positive_or_one(eps_real.Other())
-        if eps_imag is not None:  # a complex ε; the real part decides the outside faces
-            eps = eps_real + 1j * eps_imag
-            other, other_nonzero = other + 1j * eps_imag.Other(), other_nonzero + 1j * eps_imag.Other()
+        eps, other = eps_real, eps_real.Other()  # ε of the element and of its neighbour
+        if eps_imag is not None:
+            eps, other = eps + 1j * eps_imag, other + 1j * eps_imag.Other()
+        other_nonzero = other + (1 - inside)  # for 1/ε: 1 on outside faces, where Other() is 0
         delta_eps = inside * (eps - other)
         delta_inverse = inside * (1 / eps - 1 / other_nonzero)
         if conjugate:
@@ -1219,11 +1224,6 @@ def effective_mass(model: Model, mode: Mode, order: int = 6) -> tuple[float, flo
             model.mass_factor * float(np.real(integral)) * 1e-18 / largest_displacement(mesh, mode.field) ** 2
         )  # µm³ -> m³
         return mass, float(np.sqrt(HBAR / (2 * mass * 2 * np.pi * mode.frequency.real)))
-
-
-def _positive_or_one(cf: CoefficientFunction) -> CoefficientFunction:
-    """cf where it is positive, 1 elsewhere: keeps 1/ε finite on outside faces, where Other() is 0 (masked anyway)."""
-    return IfPos(cf, cf, 1)
 
 
 class Extension:
