@@ -192,6 +192,64 @@ def test_absorption_of_an_optical_field_heats_as_its_energy_density(bar_with_lig
     assert shift.real < 0  # heating lowers the frequency
 
 
+def test_the_thermo_optic_shift_beside_a_dispersive_metal_is_the_exact_one():
+    """A layer of glass (0.3 µm, n = 1.5) on 0.15 µm of a Drude metal between two mirrors, with light along the layers:
+    sin(nkx) in the glass, sinh in the metal, and the resonance n cot(nka) = -κ coth(κkb), κ = √-ε(ω). The shift of
+    glass 1 K warmer is that of the root with ε following the frequency, as `optical_energy` has it; without the
+    metal's dispersion it came out 17% too large."""
+    from types import SimpleNamespace
+
+    from netgen.occ import Glue, OCCGeometry
+    from ngsolve import CF, GridFunction, HCurl, Mesh, sin, sinh, x
+    from scipy.optimize import brentq
+
+    from phofo_sim.units import optical_frequency
+
+    glass, metal, index, dn_dT, plasma = 0.3, 0.15, 1.5, 1e-5, 12.6  # µm, µm, -, 1/K, ω_p / c in 1/µm
+
+    def resonance(n):
+        """The k (1/µm) of the mode with a quarter to half a wave in the glass."""
+
+        def mismatch(k):
+            kappa = np.sqrt((plasma / k) ** 2 - 1)
+            return n / np.tan(n * k * glass) + kappa / np.tanh(kappa * k * metal)
+
+        return brentq(mismatch, 0.501 * np.pi / (n * glass), 0.999 * np.pi / (n * glass), xtol=1e-14, rtol=1e-14)
+
+    k, step = resonance(index), 1e-4
+    exact = (resonance(index + step) - resonance(index - step)) / (2 * step) * dn_dT / k  # dω/ω per K
+
+    layers = [P.box((0, 0, 0), (glass, 0.1, 0.1)).mat("glass"), P.box((glass, 0, 0), (glass + metal, 0.1, 0.1))]
+    shape = Glue([layers[0], layers[1].mat("metal")])
+    P.name_outside_faces(shape, mirrors=("y", "z"), outer={"x": (0, glass + metal)}, free="free")
+    drude = Isotropic("Drude metal", permittivity=1 - (plasma / k) ** 2, E=78e9, nu=0.44, rho=19320.0)
+    drude.dispersion = 2 * (plasma / k) ** 2
+    drude.thermal = ThermalConstants(300.0, 130.0)
+    warm = Isotropic("glass", n=index, E=70e9, nu=0.17, rho=2200.0)
+    warm.thermal = ThermalConstants(1.4, 700.0, dn_dT=dn_dT)
+    mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=0.06))
+    model = ps.Model.from_mesh(mesh, {"glass": warm, "metal": drude}, mirrors=("y", "z"))
+    kappa = np.sqrt((plasma / k) ** 2 - 1)
+    amplitude = np.sin(index * k * glass) / np.sinh(kappa * k * metal)
+    light = {"glass": sin(index * k * x), "metal": amplitude * sinh(kappa * k * (glass + metal - x))}
+    field = GridFunction(HCurl(mesh, order=3, complex=True))
+    field.Set(CF((0, mesh.MaterialCF(light), 0)))
+    mode = SimpleNamespace(field=field, frequency=optical_frequency(k**2))
+
+    response = thermal.respond(model, thermal.uniform(model, ["glass"]), quiet=True)
+    shift = response.thermo_optic_shift(mode, CF(1.0))
+    assert shift / (2 * np.pi * mode.frequency.real) == pytest.approx(exact, rel=1e-4)
+    drude.thermal = ThermalConstants(300.0, 130.0, dn_dT=dn_dT)  # n = i√-ε: this changes the loss, not the frequency
+    lossy = response.thermo_optic_shift(mode, CF(1.0))
+    assert lossy.real == pytest.approx(shift.real, rel=1e-12) and abs(lossy.imag) > 0.01 * abs(shift)
+    heated = response.temperature(0)
+    functional = response.thermo_optic_functional(mode) @ heated.vec.FV().NumPy()
+    assert functional == pytest.approx(response.thermo_optic_shift(mode, heated), rel=1e-9)
+    drude.dispersion = 0.0
+    without = response.thermo_optic_shift(mode, CF(1.0))
+    assert (without / shift).real == pytest.approx(1.171, abs=0.005)
+
+
 def test_the_thermo_optic_shifts_of_the_thermal_modes_add_up_to_the_static_shift(bar_with_light):
     from phofo_sim.physics.thermal import thermo_optic
 

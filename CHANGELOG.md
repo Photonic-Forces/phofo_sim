@@ -29,6 +29,9 @@ VALIDATION.md, "Faster paths of 7 December 2026".
   mechanical motion. It turned the phase of the terms of a lossy material (complex ε) by 4 Im ε / Re ε, which moves
   g_κ; for a real ε nothing changes.
 
+- **changes results** (29 December 2026) The thermo-optic shift of a material with a real, negative ε (a metal without
+  loss) and a dn/dT is a number; it was nan. A complex ε, as that of `Gold` and `Aluminium`, did not have this.
+
 - **changes results** (24 December 2026) `Gold`, `Aluminium`, `FusedSilica`, `Sapphire` and `SiliconNitride` are solids:
   they have E and ν (sapphire its stiffness) beside their light and heat, where only the separate `electrode_metal`,
   `thermal_oxide` and `sapphire_crystal` had them. A region of one now moves in the mechanics, is clamped on its `outer`

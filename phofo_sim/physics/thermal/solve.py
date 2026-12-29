@@ -297,9 +297,8 @@ class _Fields:
                 eps = model.materials[region].permittivity
                 dn_dT = thermal.dn_dT if state is None else state.dn_dT(region)
                 v = problem.parts.on(v_all, region)
-                functional += (
-                    eps / np.sqrt(eps) * dn_dT * intensity * v * dx(definedon=mesh.Materials(region), intrules=rule)
-                )
+                weight = eps / np.emath.sqrt(eps) * dn_dT
+                functional += weight * intensity * v * dx(definedon=mesh.Materials(region), intrules=rule)
             with TaskManager():
                 functional.Assemble()
             numerator = functional.vec.FV().NumPy().copy()
@@ -323,7 +322,7 @@ def _optical_shift(
             eps = model.materials[region].permittivity
             where = mesh.Materials(region)
             numerator += complex(
-                integrate(eps / np.sqrt(eps) * delta * intensity, mesh, order=quadrature, definedon=where)
+                integrate(eps / np.emath.sqrt(eps) * delta * intensity, mesh, order=quadrature, definedon=where)
             )
         return -2 * np.pi * mode.frequency.real * numerator / optical_energy(model, mode)
 
