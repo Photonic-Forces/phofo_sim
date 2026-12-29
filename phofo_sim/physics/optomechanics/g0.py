@@ -21,11 +21,11 @@ with M the effective mass of the mode and Ω its angular frequency. Reported as 
 Moving boundary, computed in two ways and reported side by side:
 
 * volume (the value used): the derivative of the discrete optical eigenvalue when the mesh moves with V, the
-  displacement of the solid continued harmonically into the air (zero in the PML, on the outer boundary and in the
-  held regions of ``Structure.held``, solids that do not move).
-  No normals and no field traces at the surface, so sharp edges do no harm. It uses the quadrature rule of the
-  optical eigenproblem, and divides by its xᵀ M x (`Coupling.mass_product`): the derivative of the complex
-  eigenvalue, to 1e-6 against a finite difference (VALIDATION.md, "Complex coupling: the shape
+  displacement of the solid continued harmonically into the air (zero in the PML, on the outer boundary and in the held
+  regions of ``Structure.held``, solids that do not move).
+  No normals and no field traces at the surface, so sharp edges do no harm. It uses the quadrature rule of the optical
+  eigenproblem, and divides by its xᵀ M x (`Coupling.mass_product`), plus the part of dispersive materials (below): the
+  derivative of the complex eigenvalue, to 1e-6 against a finite difference (VALIDATION.md, "Complex coupling: the shape
   derivative of the complex eigenvalue").
 * surface (a check): Johnson's formula,
 
@@ -99,14 +99,24 @@ scaled to the mass of u, is the motion (the mode at the moment it moves most). T
 with the complex ω̃, not Re ω: the product's Im ω̃ · Re(dω̃/ω̃) is part of dκ. phofo_sim's g is +dω/dx; Primo's
 figures use other signs (BENCHMARK_DATA.md, "Sign conventions for the complex coupling").
 
-A dispersive material (``Material.dispersion`` = ω ∂ε/∂ω; a conductor's ε_r + iσ/(ε₀ω) has -iσ/(ε₀ω)) adds
-½ ∫ ω ∂ε/∂ω E·E over its regions to the denominator, the norm of a quasinormal mode of a dispersive ε. Each row's
-``dispersion_share`` is that term's share of the denominator, so g̃ without it is g̃ / (1 - share). phofo_sim's
-eigenproblem itself is not dispersive (ε at one frequency), so the term is there only for the norm of the complex
-coupling: the real g0 (``g_mb``, ``g_pe``, ``g_mb_surface``) does not take it. On Primo's ring
-beside an absorber it is under 0.2% of the norm and moves g_κ of the photoelastic term by 6 to 8%, which it then
-matches to 0.5% (VALIDATION.md, "Primo 2020 ring beside an absorber"). A complex ε enters the surface form too: its
-conjugated version takes ε ε* E_n E_n* for the normal term.
+Dispersive materials. When the frequency of a mode shifts, so does ε(ω), which takes back part of the shift. A material
+with ``Material.dispersion`` = ω ∂ε/∂ω (`Gold` and `Aluminium` have it from their data; a conductor's ε_r + iσ/(ε₀ω)
+has -iσ/(ε₀ω)) adds ½ ∫ ω ∂ε/∂ω E·E over its regions to the denominator, the norm of a quasinormal mode of a dispersive
+ε, and ½ ∫ Re(ω ∂ε/∂ω) ``|E|²`` to the ∫ ε ``|E|²`` of the real PE, EO and surface terms. In a metal this is not a
+small correction: the plasmon of a small gold sphere hardly depends on the sphere's size, and without it g0 of its
+breathing mode is 10 to 270 times too large for radii of 60 to 10 nm (VALIDATION.md, "Coupling with a dispersive
+metal"). With ``dissipative=True`` each row's ``dispersion_share`` is the term's share of the denominator, so g̃
+without it is g̃ / (1 - share). On Primo's ring beside an absorber it is under 0.2% of the norm and moves g_κ of the
+photoelastic term by 6 to 8%, which it then matches to 0.5% (VALIDATION.md, "Primo 2020 ring beside an absorber").
+phofo_sim's eigenproblem itself is not dispersive: it takes ε at one frequency, so take a metal's ε at the wavelength
+of the mode, and solve again if the mode is found elsewhere. A dielectric's dispersion is left out unless you give it
+(silicon at 1.55 µm: ω ∂ε/∂ω = 0.89 beside ε = 12.1, so g0 is up to 3.7% too large).
+
+What a metal's own strain does to its ε is not in g0 unless the material has photoelastic constants: compression raises
+the density of the electrons, and with it the plasma frequency, and strain moves the interband transitions. `Gold` and
+`Aluminium` have none; g0 then needs ``photoelastic_regions`` without them, and gives their moving boundary only.
+
+A complex ε enters the surface form too: its conjugated version takes ε ε* E_n E_n* for the normal term.
 
 A mechanical mode with loss of its own (a mechanical PML) is not real after the phase is taken out: a quarter period
 later its out-of-phase part Im(c u) moves, and shifts ω̃ by a g̃ of its own. Its size against g_κ,
@@ -246,8 +256,10 @@ def g0(
         the row is the real one only, and ``g_omega`` and ``g_kappa`` do not contain it.
     photoelastic_regions : iterable of str, optional
         The solids whose photoelastic change counts; each needs photoelastic constants. Default: every solid that
-        moves. Leave out solids without photoelastic constants where the light does not reach (metal electrodes, a
-        piezoelectric transducer away from the optical cavity): there g_pe has no part.
+        moves. A solid that is left out still has its moving boundary in g_mb. Leave out solids without photoelastic
+        constants: where the light does not reach (metal electrodes, a piezoelectric transducer away from the optical
+        cavity) g_pe has no part, and where it does (a plasmonic structure) g0 is without the effect of the strain on
+        ε. An empty list leaves out all of them.
 
     Returns
     -------
@@ -630,29 +642,33 @@ class Coupling:
         Returns
         -------
         dict of str to complex
-            Under ``"k2"`` the eigenvalue k² in µm⁻²; under ``"norm"`` the integral ∫ ``ε|E|²`` outside the PML
-            (real); under ``"mass_product"`` xᵀ M x, with M the mass matrix of the optical eigenproblem (∫ ε E·E
-            over the whole model, PML included, without conjugate; `mass_product`): the denominator of the shape
-            derivative; under ``"denominator"`` that plus ½ ∫ ω ∂ε/∂ω E·E over the regions of dispersive materials
-            (``Material.dispersion``): the norm of a quasinormal mode in a dispersive material,
-            ∫ (ε + (ω/2) ∂ε/∂ω) E·E (Primo 2020; their finite-element model of the absorber), which only the complex
-            coupling is divided by; under ``"dispersion_share"`` that added part over the denominator (0 without
+            Under ``"k2"`` the eigenvalue k² in µm⁻²; under ``"norm"`` the integral ∫ (ε + ½ ω ∂ε/∂ω) ``|E|²`` outside
+            the PML (its real part; ω ∂ε/∂ω is ``Material.dispersion``); under ``"mass_product"`` xᵀ M x, with M the
+            mass matrix of the optical eigenproblem (∫ ε E·E over the whole model, PML included, without conjugate;
+            `mass_product`); under ``"denominator"`` that plus ½ ∫ ω ∂ε/∂ω E·E over the regions of dispersive materials
+            (``Material.dispersion``): the norm of a quasinormal mode in a dispersive material, ∫ (ε + (ω/2) ∂ε/∂ω) E·E
+            (Primo 2020; their finite-element model of the absorber), which the shape derivative and the complex
+            coupling are divided by; under ``"dispersion_share"`` that added part over the denominator (0 without
             dispersive materials).
         """
         E = mode.field
         k2 = complex(optical_eigenvalue(mode.frequency))  # µm⁻²
         where = self.mesh.Materials("|".join(self.outside_pml))
         norm = integrate(self.permittivity * (E * Conj(E)), self.mesh, order=self.overlap_order, definedon=where)
-        mass_product, added = self.mass_product(E), 0j
+        norm, mass_product, added = float(np.real(norm)), self.mass_product(E), 0j
         if self.dispersion is not None:
             dispersive = self.mesh.Materials("|".join(self.dispersive))
             added = 0.5 * complex(
                 integrate(self.dispersion * (E * E), self.mesh, order=self.shape_order, definedon=dispersive)
             )
+            energy = integrate(
+                self.dispersion * (E * Conj(E)), self.mesh, order=self.overlap_order, definedon=dispersive
+            )
+            norm += 0.5 * float(np.real(energy))
         denominator = mass_product + added
         return {
             "k2": k2,
-            "norm": float(np.real(norm)),
+            "norm": norm,
             "mass_product": mass_product,
             "denominator": denominator,
             "dispersion_share": added / denominator,
@@ -907,9 +923,10 @@ class Coupling:
         Returns
         -------
         dict of str to complex
-            The shift dω/ω per µm, complex, under ``"moving_boundary"`` (the derivative of the discrete eigenvalue,
-            over xᵀ M x), ``"moving_boundary_surface"``, ``"photoelastic"`` and ``"electro_optic"`` (0 without a
-            potential or an electro-optic material); with `dissipative` also what `qnm_shifts` gives.
+            The shift dω/ω per µm, complex, under ``"moving_boundary"`` (the derivative of the discrete eigenvalue, over
+            xᵀ M x and the dispersive materials' part), ``"moving_boundary_surface"``, ``"photoelastic"`` and
+            ``"electro_optic"`` (0 without a potential or an electro-optic material); with `dissipative` also what
+            `qnm_shifts` gives.
         """
         regions = self._photoelastic_regions(photoelastic_regions)
         volume = self._volume(E, prepared, V)
@@ -918,7 +935,7 @@ class Coupling:
         with pml_set(self.mesh, None):
             surface = complex(integrate(self._surface_integrand(E, V), self.mesh))
         shifts = {  # the keys of SHIFTS
-            "moving_boundary": volume / prepared["mass_product"] / (2 * prepared["k2"]),
+            "moving_boundary": volume / prepared["denominator"] / (2 * prepared["k2"]),
             "moving_boundary_surface": -0.5 * surface / prepared["norm"],
             "photoelastic": -0.5 * self._photoelastic(E, components, regions, conjugate=True) / prepared["norm"],
             "electro_optic": -0.5 * self._electro_optic(E, potential) / prepared["norm"],
@@ -960,7 +977,7 @@ class Coupling:
         -------
         dict of str to complex
             The shift dω̃/ω̃ per µm under ``"moving_boundary_qnm"`` (the volume form: ``"moving_boundary"`` of
-            `shifts` where no material is dispersive), ``"moving_boundary_surface_qnm"`` and
+            `shifts`), ``"moving_boundary_surface_qnm"`` and
             ``"photoelastic_qnm"``.
         """
         regions = self._photoelastic_regions(photoelastic_regions)
@@ -1059,8 +1076,8 @@ class Coupling:
         material = self.model.materials[region]
         if material.photoelastic is None:
             raise ValueError(
-                f"The material of region {region!r} has no photoelastic constants: give it some, or leave it out "
-                "with photoelastic_regions (g0)."
+                f"The material of region {region!r} has no photoelastic constants: give it some, or leave it out of "
+                f"photoelastic_regions (g0). Its moving boundary then still counts, but not what its strain does to ε."
             )
         return permittivity_change(material, displacement_gradient(tuple(components)))
 

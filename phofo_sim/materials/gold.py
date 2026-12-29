@@ -175,6 +175,7 @@ class Gold(DispersiveSolid):
 
     label, dispersion, thermal_sets = "Au", GOLD, GOLD_THERMAL_SETS
     elastic_sets, static_dielectric = GOLD_ELASTIC_SETS, CONDUCTOR
+    is_metal = True
     extra = (
         Constant(
             "electron heat capacity γ (C_e = γ T_e)",
@@ -201,6 +202,7 @@ class Gold(DispersiveSolid):
         film_stress: ArrayLike | Callable[[Any], Any] | None = None,
     ) -> None:
         extra, source = (), GIVEN
+        self.radius, self._surface_damping = radius, surface_damping  # before _build: _slope needs them
         if radius is not None:
             if not radius > 0:
                 raise ValueError(f"The radius of a gold sphere must be positive, not {radius}.")
@@ -214,7 +216,17 @@ class Gold(DispersiveSolid):
             )
         constants, tensors = self._solid(mechanics, film_stress)
         self._build(wavelength, thermal, permittivity, extra + constants, source, **tensors)
-        self.radius = radius
+
+    def _slope(self, wavelength: float) -> complex:
+        slope = super()._slope(wavelength)
+        if not slope or self.radius is None:
+            return slope
+
+        def added(w: float) -> complex:
+            return gold_surface_damped(0.0, w, self.radius, self._surface_damping)
+
+        step = 1e-4  # the part of the surface damping, a Drude formula: a central difference in ln λ
+        return slope - (added(wavelength * (1 + step)) - added(wavelength * (1 - step))) / (2 * step)
 
     def _expansion(self) -> tuple[Callable, str]:
         return GOLD_EXPANSION.alpha("Au"), TPRC_METALS

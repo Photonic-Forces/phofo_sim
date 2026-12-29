@@ -237,7 +237,8 @@ class _Fields:
     def thermo_optic_shift(self, mode: Mode, field: CoefficientFunction) -> complex:
         """The shift dω (rad/s) of an optical mode under a temperature field.
 
-        The shift is -ω ∫ ε (dn/dT / n) ``|E|²`` T / ∫ ``ε|E|²``, outside the PML. Per watt absorbed for a
+        The shift is -ω ∫ ε (dn/dT / n) ``|E|²`` T / ∫ ``ε|E|²``, outside the PML (with ε + ½ ω ∂ε/∂ω in the second
+        integral for a dispersive material: `optical_energy`). Per watt absorbed for a
         response; the mirror images cancel in the ratio. dn/dT is at the bath, or for a response around a heating
         at the local temperature of the heating.
 
@@ -308,7 +309,7 @@ class _Fields:
 def _optical_shift(
     model: Model, mode: Mode, change: Callable[[str], CoefficientFunction | None], order: int
 ) -> complex:
-    """dω (rad/s) of an optical mode for an index change Δn(r): -ω ∫ ε (Δn / n) |E|² / ∫ ε |E|², outside the PML.
+    """dω (rad/s) of an optical mode for an index change Δn(r): -ω ∫ ε (Δn / n) |E|² / `optical_energy`, outside the PML.
     change(region) gives Δn there (a coefficient function), or None for no change."""
     mesh, E = model.mesh, mode.field
     with pml_set(mesh, None):

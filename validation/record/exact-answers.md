@@ -284,6 +284,34 @@ changes the shape, so dω̃/ω̃ is complex: TM₅ −0.032722 − 0.001795i and
   the core), so its photoelastic term was −0.61 for −0.31; the moving-boundary terms passed, as they feel the faces
   only. `mie_sphere._displacement` sets all regions through one MaterialCF.
 
+## Coupling with a dispersive metal
+
+29 December 2026 (office desktop; tests/test_g0_metal.py). The dipole plasmon of a sphere (radius 0.5 µm, ε = -2.6 + 0.1i at
+the mode, ω ∂ε/∂ω = 2 (1 - ε) as a Drude metal without loss; the PML 2 µm thick from 1 µm, strength 3j) under a dilation.
+The mode follows from k = K(ε) / R with K the root of the Mie resonance condition, and ε follows the frequency, so
+
+d ln k = (-d ln R + a Δε) / (1 - a ω ∂ε/∂ω), a = ∂ ln K / ∂ε,
+
+with Δε = -ε² (p11 + 2 p12) d ln R of the strain (p11 = 0.12, p12 = 0.27, any numbers). No integral of the field enters.
+
+| dω̃/ω̃ | elements, order | moving boundary, volume | moving boundary, surface | photoelastic | dispersion's share |
+| --- | --- | --- | --- | --- | --- |
+| exact | | −0.17507 − 0.00253i | the same | 0.51104 − 0.02669i | 0.82493 − 0.00253i |
+| solved | 963, 3 | −0.17471 − 0.00251i | −0.1662 − 0.0016i | 0.51109 − 0.02661i | 0.82500 − 0.00240i |
+| solved | 963, 4 | −0.17505 − 0.00253i | −0.1723 − 0.0024i | 0.51102 − 0.02666i | 0.82488 − 0.00248i |
+| solved | 2111, 4 | −0.17506 − 0.00253i | −0.17497 − 0.00253i | 0.51103 − 0.02666i | 0.82490 − 0.00248i |
+| before | 2111, 4 | −0.9998 − 0.0003i | +3.69 − 0.63i | 2.91 + 0.26i | 0 |
+
+- **Without the dispersion** the moving boundary is -1 for every sphere: at a fixed ε a dilation scales the mode. How far
+  off that is for gold, from the same condition with a Drude ε(ω) (ε∞ 9.5, ħω_p 8.95 eV, ħγ 69 meV) in air: d ln ω / d ln R
+  is −0.004, −0.015, −0.057, −0.095 and −0.40 at radii of 10, 20, 40, 60 and 80 nm.
+- **Two mistakes** showed up here, both without effect for a positive, real ε. The surface form took 1/ε of the metal as
+  1 when seen from its neighbour. The photoelastic term conjugated ε² with the motion, which turned its phase.
+- **The conjugated products of the real g0** are not exact for so leaky a mode (Q 2 at the fixed ε): its photoelastic term is
+  0.585, its surface form −0.201. For a plasmon take ``dissipative=True``: ``g_omega`` is over the norm of the mode.
+- **Not covered**: what strain does to the ε of a metal (`Gold` and `Aluminium` have no photoelastic constants), and the
+  mode itself, which is solved with ε at one frequency.
+
 ## Complex coupling: what g_κ needs
 
 **Result: three rules, from the desktop and from 222 runs on a workstation.** Three errors set g_κ, and Q shows none of

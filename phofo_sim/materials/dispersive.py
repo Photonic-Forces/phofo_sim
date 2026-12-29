@@ -171,6 +171,10 @@ class DispersiveMaterial(Material):
     dispersion: Dispersion
     thermal_sets: Mapping[str, ThermalConstants]
     extra: tuple[Constant, ...] = ()
+    is_metal: bool = False
+    """Whether ``Material.dispersion`` = ω ∂ε/∂ω is taken from the data. In a metal it is larger than ε: ε + ½ ω ∂ε/∂ω,
+    which weighs the field in the energy of a mode, is 9 for gold at 0.8 µm, where ε is -24. In a dielectric it adds a
+    few percent to ε, and is left out."""
 
     def __init__(
         self,
@@ -179,6 +183,11 @@ class DispersiveMaterial(Material):
         permittivity: complex | None = None,
     ) -> None:
         self._build(wavelength, thermal, permittivity)
+
+    def _slope(self, wavelength: float) -> complex:
+        """ω ∂ε/∂ω of a metal from its data; 0 for other materials, and outside the data (with an ε that was given)."""
+        data = type(self).dispersion
+        return data.slope(wavelength) if self.is_metal and data.limits[0] <= wavelength <= data.limits[1] else 0.0
 
     def _build(
         self,
@@ -201,6 +210,10 @@ class DispersiveMaterial(Material):
             shown = complex(permittivity) if complex(permittivity).imag else complex(permittivity).real
             constants.append(Constant("permittivity", np.round(shown, 5), "", permittivity_source))
         reference = self.thermal_sets["reference"]
+        slope = self._slope(wavelength)
+        if slope:
+            source = f"slope of the data: {type(self).dispersion.source}"
+            constants.append(Constant("dispersion ω ∂ε/∂ω", np.round(slope, 3), "", source))
         constants.append(Constant("density", reference.density, "kg/m³", f"reference: {reference.source}"))
         constants += [*extra, *self.extra]
         Material.__init__(
@@ -210,6 +223,7 @@ class DispersiveMaterial(Material):
             density=reference.density,
             constants=constants,
             thermal=thermal_set(thermal, self.thermal_sets, self.label),
+            dispersion=slope,
             **mechanics,
         )
 

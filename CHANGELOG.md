@@ -14,6 +14,13 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (29 December 2026) The real g0 and the thermo-optic shift take the dispersion of a material into
+  account: the energy of the mode they divide by has ε + ½ ω ∂ε/∂ω (``Material.dispersion``), as the complex coupling
+  and the mode volume had. `Gold` and `Aluminium` have ω ∂ε/∂ω from their data (was 0), so for them the complex coupling
+  and the mode volume change too. For the plasmon of a small metal sphere under a dilation dω/ω is -0.175, as the exact
+  answer, where it was -1; for gold spheres of 60 to 10 nm radius it was 10 to 270 times too large. Without a metal or
+  a dispersion of your own nothing changes.
+
 - **changes results** (29 December 2026) The surface form of g0's moving boundary (``g_mb_surface``, the check beside the
   volume form) takes 1/ε of a region with a negative ε as it is; seen from its neighbour it was taken as 1, which gave
   the wrong sign for a metal. The volume form, the value used, did not have this.

@@ -393,9 +393,9 @@ class Material:
         region.
     dispersion : float or complex, default 0.0
         The dispersion ω ∂ε/∂ω at the material's optical frequency (dimensionless). The optical eigenproblem takes
-        ε at one frequency, and does not use it, nor does the real g0; the denominator of the complex g0, the norm
-        of a quasinormal mode in a dispersive material, does: ∫ (ε + (ω/2) ∂ε/∂ω) E·E. For a conductor,
-        ε = ε_r + iσ/(ε₀ω): -iσ/(ε₀ω).
+        ε at one frequency, and does not use it. What divides by the energy of a mode does: g0, the mode volume and the
+        thermo-optic shift, by ∫ (ε + (ω/2) ∂ε/∂ω) E·E, the norm of a mode in a dispersive material. For a conductor,
+        ε = ε_r + iσ/(ε₀ω): -iσ/(ε₀ω). `Gold` and `Aluminium` have it from their data.
     photoelastic_frame : {"fixed", "cylindrical"}, default "fixed"
         The frame of `photoelastic`: that of the simulation, or the local frame (r̂, φ̂, ẑ) about the z axis,
         turning with the azimuth, as in an axisymmetric model (g0's ``permittivity_change``). For a wedge of a
