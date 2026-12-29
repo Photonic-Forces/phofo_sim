@@ -350,6 +350,24 @@ series with the same ε (a quarter model, 111,488 unknowns, order 3, one mesh):
 | 0.60 | 1.3721 | +6.6e-5 | 5.5436 | +4.0e-5 | 2.3 times |
 | 0.70 | 0.1670 | −8.1e-5 | 1.3557 | −5.4e-5 | 22 times |
 
+**Against papers, and a flat face** (`plasmon_modes`; the values and where they were read: BENCHMARK_DATA.md, Part 9):
+
+| case | reference | phofo_sim, full level | difference |
+| --- | --- | --- | --- |
+| crystal of metal squares, ωa/2πc | 0.23107371 - 0.00014401i (Lalanne 2019, seven codes) | 0.23107193 - 0.00014408i | 7.7e-6; Im 4.8e-4 |
+| gold rod 30 × 100 nm in n = 1.5, 2πc/ω̃ (nm) | 920 + 47i (Sauvan 2013) | 917.6 + 46.9i | 2.6e-3; Im 2.1e-3 |
+| its mode volume 10 nm from the end (λ³/10⁴) | 5 - 0.4i | 5.37 - 0.33i | Re 7% |
+| a dipole's power there, 870 to 1200 nm, a driven sweep | Fig. 2b, 44 to 417 | 43.6 to 416.5 | within 4.5% |
+| gold sphere of radius 100 nm, 2πc/ω̃ (µm) | 0.607 + 0.239i (Sauvan's supplement) | the exact root: 0.60698 + 0.23911i | all digits |
+| plasmon of a flat gold face, f (THz) | 759.77640 - 2.135788i (exact) | 759.77653 - 2.135794i | 1.7e-7; Im 3.0e-6 |
+
+- **The rod's 2.4 nm are not explained.** The mode is at 917.9 + 46.9i with more medium and a thicker PML and at 917.7 + 46.9i at
+  order 4, so it is not our mesh; the paper gives neither its accuracy nor its resolution. The sweep is off by as much: above
+  Fig. 2b on the short side (+4.5% at 870 nm), below it on the long side (-3%), equal at the top (0.1%). At smoke level the
+  sweep is within 1.4%, which is partly luck: the coarser mesh has its mode 1 nm higher.
+- **Im Ṽ** is -0.33 where the paper prints -0.4: outside its last digit by 0.02.
+- **Sharp corners** set the crystal's error: 5.3e-5 with elements of 0.01a at the corners, 7.7e-6 with 0.003a.
+
 - **Periodic cells and ports** are checked with a film of a Drude material on silica (R and T of the transfer matrix within
   5e-3 at smoke, order 3) and with a silicon strip (the port's mode as of the model made at that frequency, 1e-9).
 - **Several modes.** Five modes of a silicon strip in a metal box, 201 to 277 THz, each settle at silicon's ε at their own

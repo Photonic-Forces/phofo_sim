@@ -28,7 +28,9 @@ from phofo_sim.benchmarks import (
     panais2023,
     panais2024,
     park2012,
+    plasmon_modes,
     radiating_plate,
+    references,
     rouxel2020,
     setoura2013,
     thermoelastic_damping,
@@ -98,6 +100,29 @@ def test_heat_and_nanoparticle_benchmarks_pass_at_smoke(run):
     report = run("smoke")
     print(report.table())
     assert report.passed, report.table()
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        pytest.param(plasmon_modes.run_crystal, id="crystal"),  # 5 s
+        pytest.param(plasmon_modes.run_surface, id="surface", marks=pytest.mark.slow),  # 9 s
+        pytest.param(plasmon_modes.run_rod, id="rod", marks=pytest.mark.slow),  # 6 s
+        pytest.param(plasmon_modes.run_rod_spectrum, id="rod_spectrum", marks=pytest.mark.slow),  # 10 s
+    ],
+)
+def test_plasmons_with_epsilon_at_their_own_frequency_match_the_papers(run):
+    """Lalanne 2019's crystal, Sauvan 2013's rod (its mode, and a driven sweep) and the exact plasmon of a flat face."""
+    report = run("smoke")
+    print(report.table())
+    assert report.passed, report.table()
+
+
+def test_the_exact_pole_of_a_dispersive_sphere_is_the_published_one():
+    """The reference of tests/test_dispersive.py against the supplement of Sauvan 2013: 0.607 + 0.239i µm."""
+    wavelength = plasmon_modes.sphere_wavelength()
+    published = references("sauvan2013_sphere")["wavelength_um"]
+    assert (round(wavelength.real, 3), round(wavelength.imag, 3)) == tuple(published)
 
 
 @pytest.mark.slow

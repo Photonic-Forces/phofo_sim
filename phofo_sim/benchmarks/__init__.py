@@ -21,6 +21,10 @@ BENCHMARK_DATA.md beside it.
         current element in free space; ``run_driven``, the sphere's driven response decomposed by AAA and onto its
         eigenmodes; ``run_mode_volume``, the complex mode volume against the exact one; ``run_perturber``, a small
         bead beside or in the sphere against eq 4 of Wu, Gurioli & Lalanne 2021.
+    plasmon_modes
+        Optics with ε(ω) (``dispersive=True``): the plasmonic crystal of Lalanne et al. 2019 (``run_crystal``), the gold
+        rod of Sauvan et al. 2013, its mode (``run_rod``) and a dipole's power beside it over the wavelength
+        (``run_rod_spectrum``), the surface plasmon of a flat face, exactly (``run_surface``).
     transmission
         Optics through ports: a straight waveguide (``run_straight``), and the Chan 2012 cavity between two waveguides
         against its eigenmode and coupled-mode theory (``run_cavity``).
