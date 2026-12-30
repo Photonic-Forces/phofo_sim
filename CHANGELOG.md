@@ -12,7 +12,7 @@ about them, and they say what was compared. Their gain is not stated until it is
 computer; the measurements are in
 VALIDATION.md, "Faster paths of 7 December 2026".
 
-## Unreleased
+## 0.5.0, 31 December 2026
 
 - **changes results** (30 December 2026) `outcoupling.loss_rates` counts the light absorbed in a region with a complex ε, as
   a part of its own (``"absorbed in <region>"``). It was left out, so the parts did not add up to κ, `share` was a share of
