@@ -14,6 +14,12 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (30 December 2026) `outcoupling.loss_rates` counts the light absorbed in a region with a complex ε, as
+  a part of its own (``"absorbed in <region>"``). It was left out, so the parts did not add up to κ, `share` was a share of
+  the light that leaves only, and `without` took the absorption for a part of every loss. The κ of each channel and wall
+  is unchanged. For a mode solved with ``dispersive=True`` the stored energy has ε + ω ∂ε/∂ω: with ε alone the energy in a
+  metal is negative. Without an absorbing material nothing changes.
+
 - **changes results** (29 December 2026) The real g0 and the thermo-optic shift take the dispersion of a material into
   account: the energy of the mode they divide by has ε + ½ ω ∂ε/∂ω (``Material.dispersion``), as the complex coupling
   and the mode volume had. `Gold` and `Aluminium` have ω ∂ε/∂ω from their data (was 0), so for them the complex coupling

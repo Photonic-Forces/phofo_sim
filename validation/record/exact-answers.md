@@ -350,11 +350,13 @@ series with the same ε (a quarter model, 111,488 unknowns, order 3, one mesh):
 | 0.60 | 1.3721 | +6.6e-5 | 5.5436 | +4.0e-5 | 2.3 times |
 | 0.70 | 0.1670 | −8.1e-5 | 1.3557 | −5.4e-5 | 22 times |
 
-**Against papers, and a flat face** (`plasmon_modes`; the values and where they were read: BENCHMARK_DATA.md, Part 9):
+**Against papers, and a flat face** (`plasmon_modes`; the values and where they were read: BENCHMARK_DATA.md, Part 10):
 
 | case | reference | phofo_sim, full level | difference |
 | --- | --- | --- | --- |
 | crystal of metal squares, ωa/2πc | 0.23107371 - 0.00014401i (Lalanne 2019, seven codes) | 0.23107193 - 0.00014408i | 7.7e-6; Im 4.8e-4 |
+| silver cylinder on 8 nm of polymer on gold, 2πc/ω̃ (µm) | 0.663557 + 0.0146866i (Lalanne 2019, FMM3) | 0.663833 + 0.014736i | 4.2e-4; Im 3.4e-3 |
+| its mode volume in the gap (10⁻⁴ µm³) | 0.6390 + 0.0462i (FMM3), 0.6420 + 0.0456i (FEM1) | 0.6381 + 0.0445i | Re 1.4e-3; Im 3.7% |
 | gold rod 30 × 100 nm in n = 1.5, 2πc/ω̃ (nm) | 920 + 47i (Sauvan 2013) | 917.6 + 46.9i | 2.6e-3; Im 2.1e-3 |
 | its mode volume 10 nm from the end (λ³/10⁴) | 5 - 0.4i | 5.37 - 0.33i | Re 7% |
 | a dipole's power there, 870 to 1200 nm, a driven sweep | Fig. 2b, 44 to 417 | 43.6 to 416.5 | within 4.5% |
@@ -366,7 +368,26 @@ series with the same ε (a quarter model, 111,488 unknowns, order 3, one mesh):
   Fig. 2b on the short side (+4.5% at 870 nm), below it on the long side (-3%), equal at the top (0.1%). At smoke level the
   sweep is within 1.4%, which is partly luck: the coarser mesh has its mode 1 nm higher.
 - **Im Ṽ** is -0.33 where the paper prints -0.4: outside its last digit by 0.02.
+- **The antenna** (30 December 2026): silver is a Drude metal, gold has a Lorentz term as well (``Drude(lorentz=...)``). The
+  elements at the sharp lower rim of the cylinder set Re λ̃: at order 2 it is 0.66479 µm with 2 nm there and 0.66418 with 1
+  nm, which extrapolates to 0.66357; at order 3 it is 0.66379 with 0.7 nm. The box and its PML set Im λ̃: 0.014748 with the PML from
+  150 nm, 0.014693 (4e-4 off) from 200 nm and 400 nm thick; a larger box at order 2 moves Re λ̃ by 2.5e-4. Im Ṽ stayed 3 to 6%
+  low in every run: it takes up the PML's error the most, as `ModeVolume` warns. Ṽ is taken at 45° to the mode, an angle the
+  paper shows for its cube and does not print for the cylinder (BENCHMARK_DATA.md); on the mode's axis it is half as large.
 - **Sharp corners** set the crystal's error: 5.3e-5 with elements of 0.01a at the corners, 7.7e-6 with 0.003a.
+
+**Where the light of a plasmon goes** (`outcoupling.loss_rates`, 30 December 2026). Its energy now has ε + ω ∂ε/∂ω, and the light
+absorbed in each region is a part of κ. The parts add up to κ = 4π |Im f|, which no choice in the split can bring about by itself:
+
+| case | parts over κ | the split, against the exact one |
+| --- | --- | --- |
+| a standing wave in a Drude medium, ε = 3.34, the field set (order 3) | 1 - 2.3e-4; 1.50 without ω ∂ε/∂ω | absorbed κ/2π 1331.7 GHz, exact 1331.8 |
+| plasmon of a Drude sphere of radius 20 nm, Q 39 (order 3) | 1.000 | absorbed 9.47 to 9.56 THz, exact 9.54; radiated 5.55 to 5.47, exact 5.58 |
+| the antenna above, full level | 1 + 2.4e-5 | 48% absorbed in the gold, 8% in the silver, 44% leaves; no reference |
+
+The exact split of the sphere is from its Mie poles: κ without damping is what it radiates, the rest of κ what it absorbs. The
+two values are for a ramp of 80 and 120 nm. For a mode of low Q the split depends on where the box ends (a 50 nm
+sphere, Q 8: 6.2 to 6.7 THz absorbed), since the light on its way out counts as energy; the sum does not.
 
 - **Periodic cells and ports** are checked with a film of a Drude material on silica (R and T of the transfer matrix within
   5e-3 at smoke, order 3) and with a silicon strip (the port's mode as of the model made at that frequency, 1e-9).

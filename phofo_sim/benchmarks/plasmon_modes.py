@@ -1,10 +1,13 @@
 r"""Benchmark: plasmons whose ε follows the frequency (``dispersive=True``), against published values and exact ones.
 
 A metal's ε changes so fast with the frequency that a mode has to be solved with the ε of its own complex frequency.
-Four cases, each a metal with the Drude model's ε(ω) = 1 - ω_p² / (ω² + iωγ):
+Five cases, each a metal with the Drude model's ε(ω) = 1 - ω_p² / (ω² + iωγ), the gold of the antenna with a Lorentz term too:
 
 * **The crystal of Lalanne et al., JOSA A 36, 686 (2019)** (`run_crystal`): metal squares in air, a benchmark that seven
   codes of six groups solved. The lowest mode at k_x = π/(2a), H along the squares.
+* **The antenna of the same paper** (`run_antenna`): a silver cylinder 70 nm across on 8 nm of polymer on gold. Its
+  magnetic-dipole mode, whose field is in the gap: the complex wavelength, the mode volume, and the balance of the power that
+  leaves and is absorbed (``optics.outcoupling.loss_rates``) with the decay of the mode.
 * **The rod of Sauvan et al., PRL 110, 237401 (2013)** (`run_rod`): a gold cylinder 30 nm across and 100 nm long in
   n = 1.5, its dipole mode's complex wavelength and mode volume, and (`run_rod_spectrum`) the power of a dipole 10 nm from
   its end over the wavelength, their Fig. 2b: the driven sweep.
@@ -18,6 +21,10 @@ frequency, and their sum and difference are standing waves, of which one has the
 through the middle of a square and the tangential E zero in the plane x = a through the next. That box, half a period
 high in y (E_x = 0 on both faces) and a thin slice in z (nothing depends on z), holds the mode without a Bloch
 condition. The top and bottom of the slice are both named ``sym_z``.
+
+**The antenna's mode volume.** Its mode is one of two, turned by 90° (E_z as cos φ or sin φ). The paper gives Ṽ for a dipole
+25√2 nm from the axis, of which Fig. 7b shows the place for the cube: x = y = 25 nm, at 45° to either mode, and that is where
+it is taken here. On the x axis, where the one mode is strongest, Ṽ is half of it.
 """
 
 from __future__ import annotations
@@ -44,11 +51,33 @@ ROD_WAVELENGTH = 0.92  # µm, where the materials are made and the search starts
 SOURCE_WIDTH = 0.002  # µm: outside the metal a round charge distribution acts as a point
 ROD_AIR, ROD_PML = 0.15, 0.3  # µm, the radius where the PML starts and its thickness
 SPHERE_RADIUS = 0.1  # µm, the sphere of the supplement, in vacuum
+ANTENNA_RADIUS, ANTENNA_HEIGHT, ANTENNA_GAP, ANTENNA_INDEX = 0.035, 0.065, 0.008, 1.5  # µm; the polymer
+SILVER_PLASMA = 0.138  # µm, 2πc / ω_p
+ANTENNA_RAMP = 0.1  # µm: the band of the loss rates before the PML
 LEVELS = {
     #        the order; crystal: the elements in air, in the metal and at its corners over a, and the slice's height;
-    #        rod: the elements in the metal, at its rims, in the medium and in the PML, in µm
-    "smoke": dict(order=3, crystal=(0.12, 0.05, 0.01, 0.05), rod=(0.01, 0.004, 0.05, 0.07), rod_order=2),
-    "full": dict(order=3, crystal=(0.12, 0.05, 0.003, 0.05), rod=(0.008, 0.0015, 0.05, 0.055), rod_order=3),
+    #        rod: the elements in the metal, at its rims, in the medium and in the PML, in µm;
+    #        antenna: the element sizes and the box (`antenna`)
+    "smoke": dict(
+        order=3,
+        crystal=(0.12, 0.05, 0.01, 0.05),
+        rod=(0.01, 0.004, 0.05, 0.07),
+        rod_order=2,
+        antenna=dict(
+            particle=0.025, gap=0.01, rim=0.002, far=0.055, pml=0.15, side=0.15, top=0.2, depth=0.15, layer=0.3
+        ),
+        antenna_order=2,
+    ),
+    "full": dict(
+        order=3,
+        crystal=(0.12, 0.05, 0.003, 0.05),
+        rod=(0.008, 0.0015, 0.05, 0.055),
+        rod_order=3,
+        antenna=dict(
+            particle=0.035, gap=0.016, rim=0.001, far=0.1, pml=0.18, side=0.18, top=0.25, depth=0.15, layer=0.35
+        ),
+        antenna_order=3,
+    ),
 }
 
 
@@ -265,6 +294,141 @@ def run_surface(level: str = "smoke", backend: str = "auto") -> BenchmarkReport:
     return report
 
 
+# ------------------------------------------------------------------------------------------------- the antenna
+def antenna_metals() -> tuple[Drude, Drude]:
+    """The silver and the gold of Lalanne et al. 2019, Fig. 7: a Drude metal, and one with a Lorentz term.
+
+    Returns
+    -------
+    tuple of Drude
+        Silver and gold, their one ε at the published wavelength.
+    """
+    from ..materials import Drude
+
+    wavelength, plasma = references("lalanne2019_antenna")["wavelength_um"][0], float(_hertz(SILVER_PLASMA))
+    silver = Drude(1.0, plasma, 0.0023 * plasma, wavelength, name="silver (Lalanne 2019)")
+    drude, bound = (1.317e16, 6.216e13), (4.572e15, 1.332e15)  # rad/s: ω and γ
+    lorentz = [(1.5, *(value / (2 * np.pi) for value in bound))]
+    gold = Drude(6.0, *(value / (2 * np.pi) for value in drude), wavelength, "gold (Lalanne 2019)", lorentz=lorentz)
+    return silver, gold
+
+
+def antenna(
+    particle: float, gap: float, rim: float, far: float, pml: float, side: float, top: float, depth: float, layer: float
+) -> Structure:
+    """A quarter of the silver cylinder on polymer on gold, in a box with a PML at the sides and the top.
+
+    Parameters
+    ----------
+    particle, gap, rim, far, pml : float
+        The element size in the cylinder, in the polymer under it, along the rim of its lower face (three times as much along
+        the upper), in the rest of the box and in the PML, in µm.
+    side, top : float
+        Where the PML starts, from the axis and above the gold, in µm.
+    depth : float
+        How deep the gold goes, in µm; the field falls by e every 29 nm in it.
+    layer : float
+        The thickness of the PML, in µm.
+
+    Returns
+    -------
+    Structure
+        Regions "particle", "film", "gold", "air" and the PML of the last three, "film_pml" and so on.
+    """
+    from netgen.occ import Cylinder, Glue, Pnt, Z
+
+    from ..geom import primitives as P
+    from ..materials import Isotropic, Vacuum
+    from ..model import PMLSpec, Structure
+
+    wall, ceiling, film = side + layer, top + layer, ANTENNA_GAP
+    quarter = P.box((0, 0, -depth), (wall, wall, ceiling))
+    cylinder = Cylinder(Pnt(0, 0, film), Z, ANTENNA_RADIUS, ANTENNA_HEIGHT) * quarter
+    for edge in cylinder.edges:
+        c = edge.center
+        if min(c.x, c.y) > 1e-6 and min(abs(c.z - film), abs(c.z - film - ANTENNA_HEIGHT)) < 1e-9:
+            edge.maxh = rim if c.z < 2 * film else 3 * rim
+    under = Cylinder(Pnt(0, 0, 0), Z, ANTENNA_RADIUS + 0.005, film) * quarter
+    under.maxh = gap
+    parts = [cylinder.mat("particle"), under.mat("film")]
+    inside = P.box((0, 0, -depth), (side, side, top))
+    for name, low, high in (("film", 0, film), ("gold", -depth, 0), ("air", film, ceiling)):
+        slab = P.box((0, 0, low), (wall, wall, high)) - cylinder - under
+        parts += [(slab * inside).mat(name), (slab - inside).mat(f"{name}_pml")]
+    silver, gold_ = antenna_metals()
+    media = {"film": Isotropic(n=ANTENNA_INDEX), "gold": gold_, "air": Vacuum()}
+    zones = {"film": far, "gold": far, "air": far}
+    return Structure(
+        P.name_outside_faces(Glue(parts), mirrors=("x", "y"), outer={"x": wall, "y": wall, "z": (-depth, ceiling)}),
+        {"particle": silver, **media, **{f"{name}_pml": medium for name, medium in media.items()}},
+        mirrors=("x", "y"),
+        pml=PMLSpec(regions=tuple(f"{name}_pml" for name in media), thickness=layer, start=(side, side, top)),
+        nominal={"optics": float(_hertz(silver.wavelength))},
+        zones={"particle": particle, **zones, **{f"{name}_pml": pml for name in media}},
+        name="silver cylinder on gold",
+    )
+
+
+def run_antenna(level: str = "smoke", backend: str = "auto") -> BenchmarkReport:
+    """The nanocylinder antenna of Lalanne et al. 2019, example 3: its magnetic-dipole mode in the gap.
+
+    Parameters
+    ----------
+    level : {"smoke", "full"}, default "smoke"
+        The mesh, the order and the tolerances. Full takes about 3 minutes and 10 GB.
+    backend : str, default "auto"
+        The direct solver.
+
+    Returns
+    -------
+    BenchmarkReport
+        The wavelength 2πc/ω̃ and the mode volume against Table 6 (FMM3, extrapolated), and the sum of the loss rates over
+        that of the eigenfrequency; the rates in the notes.
+    """
+    from ..physics import optics
+    from ..physics.optics.mode_volume import ModeVolume
+
+    settings, reference = LEVELS[level], references("lalanne2019_antenna")
+    tolerance = reference[level]
+    model = antenna(**settings["antenna"]).mesh("smoke", quiet=True)
+    real, imaginary = reference["wavelength_um"]
+    modes = optics.solve(
+        model,
+        near=float(_hertz(real)),
+        n_modes=1,
+        symmetry={"x": "pec", "y": "pmc"},
+        order=settings["antenna_order"],
+        q_min=0,
+        dispersive=True,
+        quiet=True,
+        backend=backend,
+    )
+    wavelength = complex(_hertz(modes[0].frequency))
+    volume = 1e4 * ModeVolume(model, modes[0]).volume((0.025, 0.025, ANTENNA_GAP / 2), (0, 0, 1))
+    rates = optics.outcoupling.loss_rates(model, modes[0], ramp=ANTENNA_RAMP)
+    report = BenchmarkReport("plasmon_modes antenna", level, results={"optics": modes, "rates": rates})
+    report.comparisons = [
+        Comparison("Re 2πc/ω̃ (µm)", wavelength.real, real, tolerance["real_rel_tol"], "Lalanne 2019, Table 6"),
+        Comparison(
+            "Im 2πc/ω̃ (µm)", wavelength.imag, imaginary, tolerance["imaginary_rel_tol"], "Lalanne 2019, Table 6"
+        ),
+        Comparison(
+            "Re Ṽ (10⁻⁴ µm³)", volume.real, reference["volume"][0], tolerance["volume_rel_tol"], "Lalanne 2019, Table 6"
+        ),
+        Comparison(
+            "Im Ṽ (10⁻⁴ µm³)",
+            volume.imag,
+            reference["volume"][1],
+            tolerance["volume_im_rel_tol"],
+            "Lalanne 2019, Table 6",
+        ),
+        Comparison("Σ of the loss rates / κ", rates.kappa_flux / rates.kappa, 1.0, tolerance["balance_tol"], "exact"),
+    ]
+    lost = {name: f"{rates.share(name):.1%}" for name in rates.parts}
+    report.notes = {"where the power goes": lost, "Q": f"{modes[0].Q:.2f}", "elements": model.mesh.ne}
+    return report
+
+
 # ------------------------------------------------------------------------------------------------- the rod
 def rod(metal: float, rim: float, medium: float, pml: float, mirrors: tuple[str, ...] = ("x", "y", "z")) -> Structure:
     """Sauvan's gold rod along z in a sphere of its medium with a PML shell, cut by mirror planes.
@@ -420,11 +584,50 @@ def run_rod_spectrum(level: str = "smoke", backend: str = "auto") -> BenchmarkRe
 
 
 # ------------------------------------------------------------------------------------------------- the sphere
-def sphere_wavelength(radius: float = SPHERE_RADIUS, start: complex = 0.6 + 0.2j) -> complex:
-    """The complex wavelength of the dipole plasmon of a sphere of Sauvan's gold in vacuum, exactly.
+def sphere_pole(data: OpticalData, radius: float, start: complex) -> complex:
+    """The complex frequency of the dipole plasmon of a sphere in vacuum, exactly.
 
-    The root of the Mie resonance condition (``mie_sphere``) with ε at the complex frequency of the root itself. The
-    supplement of Sauvan et al. 2013 (Table S1) prints 0.607 + 0.239i µm for a radius of 100 nm.
+    The root of the Mie resonance condition (``mie_sphere``) with ε at the complex frequency of the root itself.
+
+    Parameters
+    ----------
+    data : OpticalData
+        The metal's ε against the frequency.
+    radius : float
+        The sphere's radius, in µm.
+    start : complex
+        A frequency to start from, in Hz.
+
+    Returns
+    -------
+    complex
+        The frequency, in Hz.
+
+    Raises
+    ------
+    RuntimeError
+        If the iteration does not settle.
+    """
+    from . import mie_sphere
+
+    def mismatch(k: complex) -> complex:
+        eps = data.at(complex(optical_frequency(k**2)))[0]
+        return np.log(mie_sphere._resonance_near(k, 1, "TM", (eps,), (radius,)) / k)
+
+    k, step = 2 * np.pi / complex(_hertz(start)), 1e-6
+    for _ in range(50):
+        off = mismatch(k)
+        change = -off * step / (mismatch(k * (1 + step)) - off)
+        k = k * np.exp(change)
+        if abs(change) < 1e-12:
+            return complex(optical_frequency(k**2))
+    raise RuntimeError("the sphere's plasmon did not settle")
+
+
+def sphere_wavelength(radius: float = SPHERE_RADIUS, start: complex = 0.6 + 0.2j) -> complex:
+    """The complex wavelength of the dipole plasmon of a sphere of Sauvan's gold in vacuum, exactly (`sphere_pole`).
+
+    The supplement of Sauvan et al. 2013 (Table S1) prints 0.607 + 0.239i µm for a radius of 100 nm.
 
     Parameters
     ----------
@@ -437,25 +640,5 @@ def sphere_wavelength(radius: float = SPHERE_RADIUS, start: complex = 0.6 + 0.2j
     -------
     complex
         2πc/ω̃, in µm.
-
-    Raises
-    ------
-    RuntimeError
-        If the iteration does not settle.
     """
-    from . import mie_sphere
-
-    data = gold().optical_data
-
-    def mismatch(k: complex) -> complex:
-        eps = data.at(complex(optical_frequency(k**2)))[0]
-        return np.log(mie_sphere._resonance_near(k, 1, "TM", (eps,), (radius,)) / k)
-
-    k, step = 2 * np.pi / start, 1e-6
-    for _ in range(50):
-        off = mismatch(k)
-        change = -off * step / (mismatch(k * (1 + step)) - off)
-        k = k * np.exp(change)
-        if abs(change) < 1e-12:
-            return complex(2 * np.pi / k)
-    raise RuntimeError("the sphere's plasmon did not settle")
+    return complex(_hertz(sphere_pole(gold().optical_data, radius, complex(_hertz(start)))))

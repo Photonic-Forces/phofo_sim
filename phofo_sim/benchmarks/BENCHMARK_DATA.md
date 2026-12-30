@@ -27,7 +27,7 @@ data sets. The papers on heat in time and nanoparticles ([Part 6](#part-6-heat-i
 7](#part-7-dissipative-coupling-the-complex-g0)) was read on 11 and 12 December 2026 from Primo 2020's data sets and
 models. The piezoelectric devices ([Part 8](#part-8-piezoelectric-devices-15-december-2026)) were read on 15
 December 2026 with their supplements, Stockill 2022 from its arXiv version. The metals with ε(ω) ([Part
-9](#part-9-metals-with-εω-29-december-2026)) were read on 29 December 2026 from the arXiv versions, with `pdftotext` and rendered
+9](#part-10-metals-with-εω-29-december-2026)) were read on 29 December 2026 from the arXiv versions, with `pdftotext` and rendered
 pages.
 
 ## Contents
@@ -132,7 +132,7 @@ pages.
   - [Bochmann et al., Nat. Phys. 9, 712 (2013), doi 10.1038/nphys2748](#bochmann-et-al-nat-phys-9-712-2013-doi-101038nphys2748)
   - [Han, Zou & Tang, PRL 117, 123603 (2016), doi 10.1103/PhysRevLett.117.123603](#han-zou--tang-prl-117-123603-2016-doi-101103physrevlett117123603)
   - [Chu et al., Science 358, 199 (2017), doi 10.1126/science.aao1511](#chu-et-al-science-358-199-2017-doi-101126scienceaao1511)
-- [Part 9. Metals with ε(ω) (29 December 2026)](#part-9-metals-with-εω-29-december-2026)
+- [Part 10. Metals with ε(ω) (29 December 2026)](#part-10-metals-with-εω-29-december-2026)
   - [Lalanne et al., JOSA A 36, 686 (2019), doi 10.1364/JOSAA.36.000686, arXiv 1811.11751](#lalanne-et-al-josa-a-36-686-2019-doi-101364josaa36000686-arxiv-181111751)
   - [Sauvan et al., PRL 110, 237401 (2013), doi 10.1103/PhysRevLett.110.237401, arXiv 1304.8110](#sauvan-et-al-prl-110-237401-2013-doi-101103physrevlett110237401-arxiv-13048110)
   - [Metals with ε(ω), read but not used](#metals-with-εω-read-but-not-used)
@@ -5059,7 +5059,7 @@ arXiv (2004.05515).
   α along c and in the ab plane, 20 to 1000 K. The record's caution calls them mean coefficients from 293 K; the
   values are the instantaneous α (`materials.sapphire`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).
 
-## Part 9. Metals with ε(ω) (29 December 2026)
+## Part 10. Metals with ε(ω) (29 December 2026)
 
 For `plasmon_modes`: modes and driven solves with ε at their own frequency (``dispersive=True``). Both papers take
 exp(-iωt); a wavelength 2πc/ω̃ then has a positive imaginary part, and Q = Re λ̃ / (2 Im λ̃).
@@ -5074,9 +5074,17 @@ A benchmark of eight solvers of quasinormal modes (Table 1); locations are those
   0.23107371 - 0.0001440087i, FEM1 0.23107370 - 0.0001440083i, FEM2 0.23107047 - 0.0001441258i, FEM3
   0.23107349 - 0.0001440188i, FEM4 0.23107496 - 0.0001439568i. The normalized H at a square's middle is also in the table; not
   compared (the standing wave between mirrors is another normalization).
-- **Example 3, open** (Sec. 3.3, Fig. 7, Tables 4 to 6) [SIM]: a silver cube of 65 nm, or a cylinder 70 nm across and 65 nm
-  high, on 8 nm of polymer (n = 1.5) on gold. The cylinder: λ̃ = 0.663557 + 0.0146866i µm (FMM3), 0.66356 + 0.014687i (FEM1). Its
-  gold is ε = 6 plus a Drude and a Lorentz term, for which phofo_sim has no model yet (`DrudeModel` has the first two).
+- **Example 3, the cylinder used** (Sec. 3.3, Fig. 7, Table 6) [SIM]: silver, 70 nm across and 65 nm high, on 8 nm of polymer
+  (n = 1.5) on gold. Silver: ε = 1 - ω_p²/(ω² + iωγ), 2πc/ω_p = 138 nm, γ = 0.0023 ω_p. Gold: ε = 6 - ω₁²/(ω² + iωγ₁)
+  - (3/2) ω₂²/(ω² - ω₂² + iωγ₂), ω₁ = 1.317 × 10¹⁶, γ₁ = 6.216 × 10¹³, ω₂ = 4.572 × 10¹⁵, γ₂ = 1.332 × 10¹⁵ rad/s
+  (Fig. 7a, printed for exp(+iωt)). λ̃ (µm) and Ṽ (10⁻⁴ µm³) of the magnetic-dipole mode: FMM1 0.66369 + 0.01480i, 0.645 +
+  0.0427i; FMM3 (extrapolated) 0.663557 + 0.0146866i, 0.63898 + 0.04616i; FEM1 0.66356 + 0.014687i, 0.6420 + 0.045631i; FEM3
+  0.6644 + 0.01452i, 0.58 + 0.0400i; FD 0.6753 + 0.0150i, 0.523 + 0.040i.
+  - **The place of the dipole**: along z, in the middle of the film, 25√2 nm from the axis. The angle is not printed. Fig. 7b
+    has the cube's at x = y = 25 nm, at 45° to its two modes [derived: the same here, for on the axis of one mode Ṽ is half as
+    large, 0.31, which no code has; a mode as e^{iφ} gives the value at 45° at every angle].
+  - **Not used**: the cube of 65 nm with corners rounded to 4 nm (Table 4: 0.66501 to 0.66585 + 0.0154 to 0.0156i by four FEM
+    codes) and with sharp ones (Table 5).
 - **Example 2, not used** (Sec. 3.2, Table 3): a free-standing gold membrane with a periodic row of slits.
 
 ### Sauvan et al., PRL 110, 237401 (2013), [doi 10.1103/PhysRevLett.110.237401](https://doi.org/10.1103/PhysRevLett.110.237401), [arXiv 1304.8110](https://arxiv.org/abs/1304.8110)

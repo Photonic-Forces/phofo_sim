@@ -144,14 +144,19 @@ def optical_data_from_record(record: dict[str, Any] | None) -> OpticalData | Non
 
 @dataclass(frozen=True)
 class DrudeModel(OpticalData):
-    r"""The Drude model of a metal, ε(f) = ε∞ - f_p² / (f² + i f γ), with the time dependence exp(-iωt).
+    r"""The Drude model of a metal, with Lorentz terms for its bound electrons if given; time dependence exp(-iωt).
+
+    .. math::
+
+        \varepsilon(f) = \varepsilon_\infty - \frac{f_p^2}{f^2 + i f \gamma}
+            + \sum_j \frac{\Delta\varepsilon_j f_j^2}{f_j^2 - f^2 - i f \gamma_j}
 
     Exact at a complex frequency too.
 
     Parameters
     ----------
     eps_inf : float
-        The part of the bound electrons, ε∞.
+        The part of the bound electrons, ε∞, beside that of `lorentz`.
     plasma_frequency : float
         The plasma frequency: f_p = ω_p / 2π, in Hz.
     damping : float
@@ -160,6 +165,14 @@ class DrudeModel(OpticalData):
         For messages.
     limits : (float, float), default (0, inf)
         The vacuum wavelengths it is used at, in µm.
+    lorentz : tuple of (float, float, float), default ()
+        The Lorentz terms, each (Δε, f_j, γ_j): its part of ε at zero frequency, its resonance ω_j / 2π and its damping
+        γ_j / 2π, both in Hz.
+
+    Raises
+    ------
+    ValueError
+        If a Lorentz term is not three numbers, its resonance is not positive or its damping is negative.
     """
 
     eps_inf: float
@@ -167,6 +180,17 @@ class DrudeModel(OpticalData):
     damping: float
     name: str = "Drude model"
     limits: tuple[float, float] = (0.0, float("inf"))
+    lorentz: tuple[tuple[float, float, float], ...] = ()
+
+    def __post_init__(self) -> None:
+        terms = tuple(tuple(float(value) for value in term) for term in self.lorentz)  # lists, from a run folder
+        for term in terms:
+            if len(term) != 3 or not term[1] > 0 or term[2] < 0:
+                raise ValueError(
+                    f"{self.name}: a Lorentz term is (Δε, resonance in Hz, damping in Hz), with a positive resonance and "
+                    f"a damping of 0 or more, not {term}."
+                )
+        object.__setattr__(self, "lorentz", terms)
 
     def at(self, frequency: complex) -> tuple[complex, complex]:
         """The ε and ω ∂ε/∂ω at a frequency, real or complex.
@@ -186,7 +210,13 @@ class DrudeModel(OpticalData):
             raise ValueError(f"{self.name}: no ε at the frequency {f:.4g} Hz.")
         square = f * (f + 1j * self.damping)
         electrons = self.plasma_frequency**2 / square
-        return self.eps_inf - electrons, electrons * f * (2 * f + 1j * self.damping) / square
+        permittivity = self.eps_inf - electrons
+        slope = electrons * f * (2 * f + 1j * self.damping) / square
+        for strength, resonance, damping in self.lorentz:
+            below = resonance**2 - f * (f + 1j * damping)
+            permittivity += strength * resonance**2 / below
+            slope += strength * resonance**2 * f * (2 * f + 1j * damping) / below**2
+        return permittivity, slope
 
     def real_axis(self, wavelength: float) -> tuple[complex, complex]:
         """The ε and ω ∂ε/∂ω at a real wavelength.

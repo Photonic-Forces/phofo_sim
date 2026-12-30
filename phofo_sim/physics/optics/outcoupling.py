@@ -1,4 +1,4 @@
-r"""Where a leaky optical mode's light goes: its decay rate split by where its power enters the PML.
+r"""Where an optical mode's light goes: its decay rate split by where its power enters the PML or is absorbed.
 
 A mode of a model with a PML has a complex frequency f. Its energy decays at
 
@@ -26,6 +26,32 @@ wall of the box (±x, ±y, +z) and, on a wall, a disc around a waveguide's axis 
 surface integral (the Poynting vector of a Nédélec field is discontinuous across element faces), and
 the sum of the parts against κ from the eigenfrequency checks the mesh: both are the same number for an exact field.
 
+**Absorption and dispersion.** In a material with a complex ε(ω) Poynting's theorem at a complex ω reads
+
+.. math::
+
+    \nabla \cdot S = \kappa \, \tfrac{1}{4} \mu_0 |H|^2 - \tfrac{1}{2} \varepsilon_0 \, \mathrm{Im}[\omega \varepsilon(\omega)] |E|^2
+                    = \kappa \, w - p,
+
+with the stored energy w and the absorbed power p per volume (ω = ω' + iω'', κ = -2ω'')
+
+.. math::
+
+    w = \tfrac{1}{4} \Big( \varepsilon_0 \, \mathrm{Re}\Big[\varepsilon + \omega \frac{\partial \varepsilon}{\partial \omega}\Big] |E|^2
+        + \mu_0 |H|^2 \Big), \qquad
+    p = \tfrac{1}{2} \varepsilon_0 \, \omega' \, \mathrm{Im}\Big[\varepsilon
+        - i \frac{\omega''}{\omega'} \, \omega \frac{\partial \varepsilon}{\partial \omega}\Big] |E|^2 .
+
+The bracket of p is ε at the real frequency ω', to first order in ω''/ω'. The sum κ w - p is exact; how it divides into
+the two is defined to that order. κ is then the power out plus the power absorbed, over the energy, and each region that
+absorbs is a part of its own (``"absorbed in particle"``). In a metal the ω ∂ε/∂ω is most of the energy, which without it
+is negative.
+
+ω ∂ε/∂ω is that of the mode (``Mode.permittivities``, of ``optics.solve(..., dispersive=True)``). A mode of an ordinary solve
+has the κ of a material whose ε stays the same at every frequency, and its energy here is that of such a material, so that
+its parts add up to that κ. Of a mode with much of its field in a metal that κ is not the decay rate: solve it with
+``dispersive=True``.
+
 Rates are in rad/s; tables show κ/2π in Hz, the full width at half maximum of the resonance. Loss tables
 that report P/(4πW) give κ/4π = f/2Q, half of that.
 
@@ -45,7 +71,7 @@ from ...messages import ShowsTable, mesh_status_line
 from ...units import AXES, VACUUM_PERMEABILITY, VACUUM_PERMITTIVITY, format_frequency, quality_factor
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from ngsolve import CoefficientFunction
 
@@ -54,6 +80,8 @@ if TYPE_CHECKING:
     from ...results import Mode
 
 WALLS = ("-x", "+x", "-y", "+y", "-z", "+z")  # the walls of a box PML a Channel can be on (not geom.slab.SIDES)
+ROUND_OFF = 1e-12  # an Im ε below this share of ε is no absorption
+ABSORBED = "absorbed in "  # and the region: the name of its part
 DEFAULT_RAMP = 0.3  # µm: how wide the band is in which the weight falls from 1 to 0, before the PML
 
 
@@ -90,14 +118,15 @@ class Channel:
 
 @dataclass
 class LossRates(ShowsTable):
-    """The decay rate of one mode, and how it splits over where its light leaves (`loss_rates`).
+    """The decay rate of one mode, and how it splits over where its light leaves or is absorbed (`loss_rates`).
 
     Parameters
     ----------
     frequency : complex
         The mode's complex frequency, Hz.
     parts : dict of str to float
-        κ of each part, rad/s: each channel by its name, then what is left of each wall (``"-x"``, ``"+y"``, ...).
+        The κ of each part, rad/s: each channel by its name, what is left of each wall (``"-x"``, ``"+y"``, ...), and each
+        region that absorbs (``"absorbed in particle"``).
     mesh_report : MeshReport, optional
         The mesh the mode was solved on, for the table's first line.
 
@@ -129,12 +158,12 @@ class LossRates(ShowsTable):
         return self.parts[name]
 
     def share(self, name: str) -> float:
-        """The share of the outgoing power that leaves through one part.
+        """The share of the lost power that leaves through one part, or is absorbed there.
 
         Parameters
         ----------
         name : str
-            A channel's name or a wall (``"-x"``, ...).
+            A channel's name, a wall (``"-x"``, ...) or ``"absorbed in <region>"``.
 
         Returns
         -------
@@ -144,9 +173,9 @@ class LossRates(ShowsTable):
         return self.parts[name] / self.kappa_flux if self.kappa_flux else 0.0
 
     def without(self, *names: str) -> float:
-        """κ less some parts, in rad/s: the intrinsic loss rate, e.g. ``rates.without("waveguide")``.
+        """The κ less some parts, in rad/s: the intrinsic loss rate, e.g. ``rates.without("waveguide")``.
 
-        Scaled to the eigenfrequency's κ: the parts left, as a share of the flux, times `kappa`.
+        Scaled to the eigenfrequency's κ: the parts left, as a share of all of them, times `kappa`.
 
         Parameters
         ----------
@@ -173,10 +202,11 @@ class LossRates(ShowsTable):
             line per part.
         """
         f = self.frequency.real
+        powers = "outgoing and absorbed" if any(name.startswith(ABSORBED) for name in self.parts) else "outgoing"
         lines = [
             mesh_status_line(self.mesh_report),
             f"f = {f / 1e12:.4f} THz, Q = {self.Q:.4g}: κ/2π = {_hz(self.kappa / (2 * np.pi))} from the "
-            f"eigenfrequency, {_hz(self.kappa_flux / (2 * np.pi))} from the outgoing power "
+            f"eigenfrequency, {_hz(self.kappa_flux / (2 * np.pi))} from the {powers} power "
             f"({self.kappa_flux / self.kappa:.1%})"
             if self.kappa
             else f"f = {f / 1e12:.4f} THz, lossless",
@@ -231,7 +261,7 @@ def loss_rates(
     channels: Mapping[str, Channel] | None = None,
     ramp: float = DEFAULT_RAMP,
 ) -> LossRates:
-    """The decay rate of an optical mode split by where its power enters the PML (see the module docstring).
+    """The decay rate of an optical mode split by where its power enters the PML or is absorbed (the module docstring).
 
     Parameters
     ----------
@@ -249,7 +279,8 @@ def loss_rates(
     Returns
     -------
     LossRates
-        κ of each channel and of what is left of each wall, rad/s, and the mode's frequency.
+        The κ of each channel, of what is left of each wall and of the absorption in each region with a complex ε, rad/s, and
+        the mode's frequency.
 
     Raises
     ------
@@ -259,7 +290,7 @@ def loss_rates(
     """
     from ngsolve import CF, Conj, Cross, IfPos, curl, x, y, z
 
-    from ...solve.driven.scattered import integrate_outside_pml, model_permittivity
+    from ...solve.driven.scattered import integrate_outside_pml
 
     if mode.physics != "optics":
         raise ValueError("loss_rates is for optical modes.")
@@ -290,7 +321,9 @@ def loss_rates(
     E = mode.field
     H = curl(E) * (convention * 1e6 / (1j * omega * VACUUM_PERMEABILITY))
     S = 0.5 * Cross(E, Conj(H)).real  # W/m², for E in V/m
-    permittivity = model_permittivity(model.for_mode(mode)).real  # the energy of a lossless material: Re ε
+    regions = model.regions("solid", "air")
+    stored, absorbing = _permittivities(model, mode, regions, convention)
+    permittivity = model.mesh.MaterialCF(stored, default=1)
     density = 0.25 * (
         VACUUM_PERMITTIVITY * permittivity * _norm2(E) + VACUUM_PERMEABILITY * _norm2(H)
     )  # J/m³, time-averaged
@@ -316,14 +349,32 @@ def loss_rates(
     for side in starts:
         pieces[side] = (side, 1 - taken[side])
 
-    names = list(pieces)
-    integrand = CF(tuple([chi * density] + [through[side] * indicator for side, indicator in pieces.values()]))
-    regions = model.regions("solid", "air")
+    names = list(pieces) + [ABSORBED + region for region in absorbing]
+    heating = 0.5 * VACUUM_PERMITTIVITY * omega.real * _norm2(E)  # W/m³, times Im ε
+    absorbed = [chi * heating * model.mesh.MaterialCF({r: loss}, default=0) for r, loss in absorbing.items()]
+    integrand = CF(tuple([chi * density] + [through[side] * mine for side, mine in pieces.values()] + absorbed))
     order = 2 * E.space.globalorder + 4
     values = np.real(integrate_outside_pml(integrand, model, regions, order))
     energy, powers = values[0], values[1:]
     parts = {name: float(power / energy) for name, power in zip(names, powers)}
     return LossRates(frequency=complex(mode.frequency), parts=parts, mesh_report=model.report)
+
+
+def _permittivities(
+    model: Model, mode: Mode, regions: Sequence[str], convention: float
+) -> tuple[dict[str, float], dict[str, float]]:
+    """By region, Re[ε + ω ∂ε/∂ω] of the stored energy, and of those that absorb Im ε at the real frequency (the module)."""
+    frequency = complex(mode.frequency)
+    of_mode = getattr(mode, "permittivities", None) or {}
+    stored, absorbing = {}, {}
+    for region in regions:
+        value, slope = of_mode.get(region, (model.materials[region].permittivity, 0.0))
+        value, slope = complex(value), complex(slope)
+        stored[region] = (value + slope).real
+        loss = convention * (value - 1j * frequency.imag / frequency.real * slope).imag
+        if abs(loss) > ROUND_OFF * abs(value):
+            absorbing[region] = loss
+    return stored, absorbing
 
 
 def _norm2(vector: CoefficientFunction) -> CoefficientFunction:
@@ -333,4 +384,4 @@ def _norm2(vector: CoefficientFunction) -> CoefficientFunction:
     return sum((vector[i] * Conj(vector[i])).real for i in range(3))
 
 
-__all__ = ["Channel", "DEFAULT_RAMP", "LossRates", "WALLS", "loss_rates", "walls"]
+__all__ = ["ABSORBED", "Channel", "DEFAULT_RAMP", "LossRates", "WALLS", "loss_rates", "walls"]

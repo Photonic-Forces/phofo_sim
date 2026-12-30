@@ -43,7 +43,7 @@ section "Silicon material parameters".
     silica.py, silicon_nitride.py
         The amorphous films: `FusedSilica` (and `thermal_oxide`), `SiliconNitride`.
     gold.py, aluminium.py, drude.py
-        `Gold`, `Aluminium`, and `Drude`, a metal of the Drude model.
+        `Gold`, `Aluminium`, and `Drude`, a metal of the Drude (or Drude-Lorentz) model.
     electrode_metals.py
         The elastic constants and α(T) of Nb, Al, Au, Ti and MoRe in one table, and `electrode_metal`, for an electrode
         that light does not reach.
@@ -58,7 +58,7 @@ section "Silicon material parameters".
         paper's own).
     optical_data.py
         ε against the frequency (`OpticalData`), at a complex frequency too: the dispersions, with sources
-        (refractiveindex.info's data), and the Drude model.
+        (refractiveindex.info's data), and the Drude model, with Lorentz terms if given.
     expansion.py
         α(T) from tables of the length against temperature.
     crystal_cuts.py

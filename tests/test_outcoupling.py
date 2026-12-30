@@ -66,6 +66,30 @@ def test_channel_checks():
 # ------------------------------------------------------------------------------------------------------- slow
 
 
+def test_what_a_region_stores_and_absorbs():
+    """Re[ε + ω ∂ε/∂ω] and Im ε at the real frequency, of the ε a mode was solved with: 2 (ω_p/ω)² of a Drude metal is
+    the electrons'. In the e^{+iωt} convention (Im ω > 0) an ε with Im ε < 0 absorbs."""
+    from phofo_sim.materials import Air, DrudeModel, Isotropic
+    from phofo_sim.physics.optics.outcoupling import _permittivities
+
+    data, frequency = DrudeModel(1.0, 1e15, 1e12), 500e12 - 5e12j
+    model = SimpleNamespace(materials={"metal": Isotropic(permittivity=-3 + 0.1j), "air": Air()})
+    mode = SimpleNamespace(frequency=frequency, permittivities={"metal": data.at(frequency)})
+    stored, absorbing = _permittivities(model, mode, ["metal", "air"], 1.0)
+    assert stored["metal"] == pytest.approx(1 + 4, rel=1e-3) and list(absorbing) == ["metal"]
+    assert absorbing["metal"] == pytest.approx(data.at(500e12)[0].imag, rel=0.05)
+    # an ordinary mode: the one ε of the material, the same at every frequency
+    mode = SimpleNamespace(frequency=frequency)
+    assert _permittivities(model, mode, ["metal"], 1.0) == ({"metal": -3.0}, {"metal": 0.1})
+    assert _permittivities(model, mode, ["metal"], -1.0)[1] == {"metal": -0.1}
+
+
+def test_the_table_names_the_absorbed_power():
+    r = LossRates(F, {"-x": 2.0e10, "absorbed in particle": 1.0e10})
+    assert "from the outgoing and absorbed power" in r.table()
+    assert r.without("absorbed in particle") == pytest.approx(r.kappa * 2 / 3)
+
+
 def _air_box():
     """An air box 0-1.2 µm in x, 0-0.6 in y and z (mirrors at 0), with a 0.4 µm PML beyond each."""
     from netgen.occ import Glue
@@ -116,3 +140,77 @@ def test_a_standing_wave_leaves_through_the_wall_it_runs_into():
     # over their last 0.3 µm (to 1/2 on average): the quarter disc of radius 0.3 at the axis, all of it at weight 1,
     # takes π 0.3² / 4 of the wall's (0.3 + 0.3 / 2)².
     assert r.share("middle") == pytest.approx(np.pi * 0.09 / 4 / 0.45**2, rel=0.03)
+
+
+@pytest.mark.slow
+def test_a_standing_wave_in_a_dispersive_metal_loses_what_leaves_and_what_is_absorbed():
+    """The same field in a Drude medium with ε(ω) = 3.34: the flux and the absorption add up to κ, and the absorption is
+    that of the electrons, whose energy ¼ ε₀ (ω_p/|ω + iγ|)² |E|² is lost at 2γ. Without ω ∂ε/∂ω the sum is 1.5 κ."""
+    from ngsolve import CF, GridFunction, HCurl, cos, x
+
+    from phofo_sim.materials import Drude
+    from phofo_sim.physics.optics.outcoupling import DEFAULT_RAMP, loss_rates
+    from phofo_sim.units import SPEED_OF_LIGHT, VACUUM_PERMEABILITY, VACUUM_PERMITTIVITY
+
+    plasma, damping, frequency = 2.5e14, 4e12, 194e12 - 2e12j
+    metal = Drude(5.0, plasma, damping, wavelength=1.545)
+    structure = _air_box()
+    structure.materials.update(air=metal, pml=metal)
+    model = structure.mesh("smoke", quiet=True)
+    values = metal.optical_data.at(frequency)
+    k = 2 * np.pi * frequency * np.sqrt(values[0]) / (SPEED_OF_LIGHT * 1e6)  # 1/µm
+    field = GridFunction(HCurl(model.mesh, order=3, complex=True))
+    field.Set(CF((0, cos(k * x), 0)))
+    mode = SimpleNamespace(physics="optics", frequency=frequency, field=field, permittivities={"air": values})
+    r = loss_rates(model, mode)
+    assert set(r.parts) == {"+x", "+y", "+z", "absorbed in air"}
+    assert r.kappa_flux == pytest.approx(r.kappa, rel=1e-3)
+
+    along = np.linspace(0, 1.2, 4001)
+    u = np.clip((along - 1.2) / DEFAULT_RAMP + 1, 0, 1)
+    weight, omega = 1 - 3 * u**2 + 2 * u**3, 2 * np.pi * frequency
+    electrons = plasma**2 / abs(frequency + 1j * damping) ** 2
+    electric = VACUUM_PERMITTIVITY * abs(np.cos(k * along)) ** 2
+    magnetic = abs(k * 1e6 * np.sin(k * along) / omega) ** 2 / VACUUM_PERMEABILITY
+    energy = np.trapezoid(weight * ((5 + electrons) * electric + magnetic) / 4, along)
+    lost = np.trapezoid(weight * 2 * np.pi * damping * electrons * electric / 2, along)
+    assert r["absorbed in air"] == pytest.approx(lost / energy, rel=2e-3)
+
+
+@pytest.mark.slow
+def test_a_plasmon_radiates_and_absorbs_as_the_mie_poles_say():
+    """The dipole plasmon of a Drude sphere of radius 20 nm (Q 39), solved with ε at its own frequency. What it radiates is κ of
+    the exact pole without damping, 2π 5.58 THz, and what it absorbs the rest of the κ with damping, 2π 9.54 THz: 25 s."""
+    from netgen.occ import Glue, Pnt, Sphere
+
+    import phofo_sim as ps
+    from phofo_sim import optics
+    from phofo_sim.benchmarks import plasmon_modes
+    from phofo_sim.geom import primitives as P
+    from phofo_sim.materials import Drude, Vacuum
+
+    radius, inner, pml = 0.02, 0.15, 0.3
+    metal, lossless = (Drude(1.0, 1.0326e15, damping, wavelength=0.515) for damping in (1e13, 0.0))
+    exact, radiating = (plasmon_modes.sphere_pole(m.optical_data, radius, 582e12 - 5e12j) for m in (metal, lossless))
+    box, whole = P.box((0, 0, 0), (inner,) * 3), P.box((0, 0, 0), (inner + pml,) * 3)
+    sphere = Sphere(Pnt(0, 0, 0), radius) * box
+    shape = Glue([sphere.mat("particle"), (box - sphere).mat("air"), (whole - box).mat("pml")])
+    P.name_outside_faces(shape, mirrors=("x", "y", "z"), outer=dict.fromkeys("xyz", inner + pml))
+    structure = ps.Structure(
+        shape,
+        {"particle": metal, "air": Vacuum(), "pml": Vacuum()},
+        mirrors=("x", "y", "z"),
+        pml=ps.PMLSpec(regions=("pml",), thickness=pml, start=(inner,) * 3),
+        nominal={"optics": exact.real},
+        zones={"particle": 0.01, "air": 0.05, "pml": 0.12},
+        name="metal sphere in a box",
+    )
+    model = structure.mesh("smoke", quiet=True)
+    along_z = {"x": "pmc", "y": "pmc", "z": "pec"}
+    options = dict(symmetry=along_z, order=3, q_min=0, quiet=True)
+    (mode,) = optics.solve(model, near=exact.real, n_modes=1, dispersive=True, **options)
+    assert mode.frequency == pytest.approx(exact, rel=1e-3)
+    r = optics.outcoupling.loss_rates(model, mode, ramp=0.12)
+    assert r.kappa_flux == pytest.approx(r.kappa, rel=2e-3)
+    assert r["absorbed in particle"] == pytest.approx(4 * np.pi * (radiating - exact).imag, rel=0.02)
+    assert r["+x"] + r["+y"] + r["+z"] == pytest.approx(-4 * np.pi * radiating.imag, rel=0.04)

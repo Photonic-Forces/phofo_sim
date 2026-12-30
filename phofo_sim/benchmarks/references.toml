@@ -1502,6 +1502,34 @@ imaginary_rel_tol = 1e-2
 real_rel_tol = 3e-5
 imaginary_rel_tol = 2e-3
 
+[lalanne2019_antenna]
+reference = "published simulations: Lalanne et al., JOSA A 36, 686 (2019), doi 10.1364/JOSAA.36.000686 (arXiv 1811.11751)"
+location = "Sec. 3.3, Fig. 7 (materials, the dipole's place), Table 6 (the cylinder by five codes); FMM3's row, extrapolated"
+kind = "simulated"
+what = "optics.solve(dispersive=True) with a Drude-Lorentz metal and a box PML, optics.ModeVolume, outcoupling.loss_rates"
+geometry = "complete: a cylinder 70 nm across and 65 nm high with sharp rims, on 8 nm of n = 1.5 on gold; the dipole along z in the middle of the film, 25 sqrt(2) nm from the axis"
+materials = "silver: Drude, 2 pi c / omega_p = 138 nm, gamma = 0.0023 omega_p; gold: eps_inf = 6, a Drude and a Lorentz term"
+wavelength_um = [0.663557, 0.0146866]
+volume = [0.63898, 0.04616]               # 10^-4 um^3
+# FEM1: 0.66356 + 0.014687i, 0.6420 + 0.045631i. FMM1: 0.66369 + 0.01480i, 0.645 + 0.0427i. FEM3: 0.6644 + 0.01452i,
+# 0.58 + 0.0400i. FD: 0.6753 + 0.0150i, 0.523 + 0.040i.
+
+# Measured 30 December 2026: smoke 1.8e-3, 1.5e-3, V 3.7% and 6.5%; full 4.2e-4, 3.4e-3, V 1.4e-3 and 3.7%. The size of the
+# elements at the rim sets Re lambda, the box and its PML Im lambda. The balance: 4.2e-5 and 2.4e-5.
+[lalanne2019_antenna.smoke]
+real_rel_tol = 4e-3
+imaginary_rel_tol = 1e-2
+volume_rel_tol = 0.05
+volume_im_rel_tol = 0.1
+balance_tol = 1e-3
+
+[lalanne2019_antenna.full]
+real_rel_tol = 1e-3
+imaginary_rel_tol = 5e-3
+volume_rel_tol = 0.01
+volume_im_rel_tol = 0.05
+balance_tol = 1e-3
+
 [sauvan2013_rod]
 reference = "published simulations: Sauvan et al., PRL 110, 237401 (2013), doi 10.1103/PhysRevLett.110.237401 (arXiv 1304.8110)"
 location = "Fig. 2 and its caption (geometry, wavelength), p. 4 (Drude parameters, mode volume); the spectrum is the circles of Fig. 2b"

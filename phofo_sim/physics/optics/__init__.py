@@ -1,7 +1,7 @@
 """Optical eigenmodes: ``optics.solve(model, ...)`` for a Model, ``optics.forms`` for the weak forms on a mesh,
 ``optics.ModeVolume`` for the complex mode volume of a mode and the shift a small particle causes, and
-``optics.outcoupling.loss_rates`` for where a leaky mode's light leaves through the PML (κ split by wall and by
-waveguide)."""
+``optics.outcoupling.loss_rates`` for where a leaky mode's light leaves through the PML or is absorbed (κ split by wall, by
+waveguide and by region)."""
 
 from __future__ import annotations
 

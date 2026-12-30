@@ -107,12 +107,13 @@ def test_heat_and_nanoparticle_benchmarks_pass_at_smoke(run):
     [
         pytest.param(plasmon_modes.run_crystal, id="crystal"),  # 5 s
         pytest.param(plasmon_modes.run_surface, id="surface", marks=pytest.mark.slow),  # 9 s
+        pytest.param(plasmon_modes.run_antenna, id="antenna", marks=pytest.mark.slow),  # 30 s
         pytest.param(plasmon_modes.run_rod, id="rod", marks=pytest.mark.slow),  # 6 s
         pytest.param(plasmon_modes.run_rod_spectrum, id="rod_spectrum", marks=pytest.mark.slow),  # 10 s
     ],
 )
 def test_plasmons_with_epsilon_at_their_own_frequency_match_the_papers(run):
-    """Lalanne 2019's crystal, Sauvan 2013's rod (its mode, and a driven sweep) and the exact plasmon of a flat face."""
+    """Lalanne 2019's crystal and antenna, Sauvan 2013's rod (its mode, and a driven sweep) and the exact plasmon of a flat face."""
     report = run("smoke")
     print(report.table())
     assert report.passed, report.table()

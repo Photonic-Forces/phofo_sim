@@ -10,7 +10,7 @@ from ngsolve import CF, H1, FESpace, GridFunction, x, y, z
 
 import phofo_sim as ps
 from phofo_sim import driven, modal, optics
-from phofo_sim.benchmarks import mie_absorption, mie_sphere
+from phofo_sim.benchmarks import mie_absorption, mie_sphere, plasmon_modes
 from phofo_sim.geom import metasurface
 from phofo_sim.geom import primitives as P
 from phofo_sim.materials import Aluminium, Drude, DrudeModel, FusedSilica, Gold, Isotropic, Silicon, Vacuum, Water
@@ -60,12 +60,30 @@ def test_epsilon_at_a_complex_frequency():
     assert GOLD.at(frequency)[0] == pytest.approx(on_axis - 0.04j * slope, rel=1e-9)
 
 
+def test_a_lorentz_term_is_exact_at_a_complex_frequency():
+    """The gold of Lalanne et al. 2019, Fig. 7a, as printed there, and its slope against a difference."""
+    omega = 2.84e15 * (1 - 0.022j)
+    printed = 6 - 1.317e16**2 / (omega**2 + 6.216e13j * omega)
+    printed -= 1.5 * 4.572e15**2 / (omega**2 - 4.572e15**2 + 1.332e15j * omega)
+    gold = plasmon_modes.antenna_metals()[1]
+    value, slope = gold.optical_data.at(omega / 2 / np.pi)
+    assert value == pytest.approx(printed, rel=1e-12)
+    ahead, behind = (gold.optical_data.at(omega * (1 + step) / 2 / np.pi)[0] for step in (1e-5, -1e-5))
+    assert slope == pytest.approx((ahead - behind) / 2e-5, rel=1e-7)
+    assert "Lorentz term 1: resonance" in [constant.name for constant in gold.constants]
+    for wrong in ((1.5, 7e14), (1.5, 0.0, 2e14), (1.5, 7e14, -1.0)):
+        with pytest.raises(ValueError, match="a Lorentz term is"):
+            Drude(6.0, 2e15, 1e13, lorentz=[wrong])
+
+
 def test_optical_data_comes_back_from_its_record():
     import json
 
     from phofo_sim.io.runs import decode, encode
 
-    for data in (m.optical_data for m in (Gold(), Gold(radius=0.02), Silicon(), Drude(9.5, 2.16e15, 1.7e13), Water())):
+    bound = Drude(6.0, 2.1e15, 9.9e12, lorentz=[(1.5, 7.3e14, 2.1e14)])
+    materials = (Gold(), Gold(radius=0.02), Silicon(), Drude(9.5, 2.16e15, 1.7e13), bound, Water())
+    for data in (m.optical_data for m in materials):
         again = optical_data_from_record(decode(json.loads(json.dumps(encode(data.record())))))
         assert again.at(500e12) == data.at(500e12) and again.limits == data.limits
     assert optical_data_from_record(None) is None
