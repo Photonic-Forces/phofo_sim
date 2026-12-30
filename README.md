@@ -131,8 +131,9 @@ desktop computer:
 13. Heat: photothermal forces, thermo-optic shifts and bistability
 14. Heat in time: pulses, trains, radiation, and constants that follow the temperature
 15. Gold nanoparticles: from light to heat, on a substrate, in time
-16. Piezoelectricity: actuators, resonators, waves and IDTs
-17. A piezo-optomechanical transducer: couplings, efficiency and added noise
+16. Plasmons: metals whose ε follows the frequency, where their light goes, and a metasurface
+17. Piezoelectricity: actuators, resonators, waves and IDTs
+18. A piezo-optomechanical transducer: couplings, efficiency and added noise
 
 [examples/devices/](https://github.com/Photonic-Forces/phofo_sim/tree/main/examples/devices) goes further into single devices: a zipper cavity, a sliced nanobeam and
 snowflake C-hole cavities. [Concepts](https://github.com/Photonic-Forces/phofo_sim/blob/main/examples/concepts.md) explains the terms the notebooks use.

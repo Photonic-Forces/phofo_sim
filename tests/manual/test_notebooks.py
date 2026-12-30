@@ -61,8 +61,9 @@ QUICK_PARAMETERS = {
     "TOLERANCE = 1e-6",
     "14_heat_in_time.ipynb": 'LEVEL = "smoke"\nWIDTH = 0.19\nQUARTZ_K = 1.29\nSWITCHED = (3e9,)',
     "15_gold_nanoparticles.ipynb": 'LEVEL = "smoke"\nWAVELENGTHS = (0.52,)\nCONDUCTANCES = (70e6,)',
-    "16_piezoelectricity.ipynb": 'CUBE = "smoke"\nWAVES = "smoke"\nKH = (1.5,)\nIDT = "smoke"',
-    "17_transducers.ipynb": 'BOX = "smoke"\nVACUUM = 0.25\nOMC = "smoke"',
+    "16_plasmons.ipynb": 'ANTENNA = "smoke"\nFIXED = (0.92,)\nROD_WAVELENGTHS = (0.87, 0.92, 1.0)\nCELL_WAVELENGTHS = (1.5, 1.62)',
+    "17_piezoelectricity.ipynb": 'CUBE = "smoke"\nWAVES = "smoke"\nKH = (1.5,)\nIDT = "smoke"',
+    "18_transducers.ipynb": 'BOX = "smoke"\nVACUUM = 0.25\nOMC = "smoke"',
     "devices/zipper.ipynb": "\n".join(
         [
             'PRESET = "smoke"',
