@@ -3,7 +3,7 @@
 Values read from the papers in the Zotero library on 6 November 2026, as input for `references.toml`.
 Every value has its location in the paper.
 
-The file is in nine parts by subject ([Contents](#contents)), with an index of every paper and design below it.
+The file is in ten parts by subject ([Contents](#contents)), with an index of every paper and design below it.
 
 Labels:
 - **DESIGN**: nominal geometry as published.
@@ -27,7 +27,7 @@ data sets. The papers on heat in time and nanoparticles ([Part 6](#part-6-heat-i
 7](#part-7-dissipative-coupling-the-complex-g0)) was read on 11 and 12 December 2026 from Primo 2020's data sets and
 models. The piezoelectric devices ([Part 8](#part-8-piezoelectric-devices-15-december-2026)) were read on 15
 December 2026 with their supplements, Stockill 2022 from its arXiv version. The metals with ε(ω) ([Part
-9](#part-10-metals-with-εω-29-december-2026)) were read on 29 December 2026 from the arXiv versions, with `pdftotext` and rendered
+10](#part-10-metals-with-εω-29-december-2026)) were read on 29 December 2026 from the arXiv versions, with `pdftotext` and rendered
 pages.
 
 ## Contents
@@ -212,8 +212,8 @@ geometry can only be matched to the accuracy of our reconstruction of it.
 | [Bochmann 2013](#bochmann-et-al-nat-phys-9-712-2013-doi-101038nphys2748) | 8 | [doi 10.1038/nphys2748](https://doi.org/10.1038/nphys2748) | Beam only; electrodes inferred from C = 12 fF | Measured only: extensional modes and the static tuning, to a factor of 2 |
 | [Han 2016](#han-zou--tang-prl-117-123603-2016-doi-101103physrevlett117123603) | 8 | [doi 10.1103/PhysRevLett.117.123603](https://doi.org/10.1103/PhysRevLett.117.123603) | Stack complete but the oxide; LC resonator only in part | HBAR g in the parallel-plate limits (1.9, 50 MHz) and the FSR |
 | [Chu 2017](#chu-et-al-science-358-199-2017-doi-101126scienceaao1511) | 8 | [doi 10.1126/science.aao1511](https://doi.org/10.1126/science.aao1511) | Stack and disk complete; E0 a number only | HBAR g by their Eqs. S1-S4 (310 kHz, × 0.85 = 260), transverse offsets, FSR |
-| [Lalanne 2019](#lalanne-et-al-josa-a-36-686-2019-doi-101364josaa36000686-arxiv-181111751) | 9 | [doi 10.1364/JOSAA.36.000686](https://doi.org/10.1364/JOSAA.36.000686); [arXiv 1811.11751](https://arxiv.org/abs/1811.11751) | Complete (three benchmarks, all codes tabulated) | The plasmonic crystal's mode (Table 2) |
-| [Sauvan 2013](#sauvan-et-al-prl-110-237401-2013-doi-101103physrevlett110237401-arxiv-13048110) | 9 | [doi 10.1103/PhysRevLett.110.237401](https://doi.org/10.1103/PhysRevLett.110.237401); [arXiv 1304.8110](https://arxiv.org/abs/1304.8110) | Complete | A gold rod: mode, Ṽ, decay rate (Fig. 2); a gold sphere's pole (Table S1) |
+| [Lalanne 2019](#lalanne-et-al-josa-a-36-686-2019-doi-101364josaa36000686-arxiv-181111751) | 10 | [doi 10.1364/JOSAA.36.000686](https://doi.org/10.1364/JOSAA.36.000686); [arXiv 1811.11751](https://arxiv.org/abs/1811.11751) | Complete (three benchmarks, all codes tabulated) | The plasmonic crystal's mode (Table 2) |
+| [Sauvan 2013](#sauvan-et-al-prl-110-237401-2013-doi-101103physrevlett110237401-arxiv-13048110) | 10 | [doi 10.1103/PhysRevLett.110.237401](https://doi.org/10.1103/PhysRevLett.110.237401); [arXiv 1304.8110](https://arxiv.org/abs/1304.8110) | Complete | A gold rod: mode, Ṽ, decay rate (Fig. 2); a gold sphere's pole (Table S1) |
 
 ## Data repositories
 
