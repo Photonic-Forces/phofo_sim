@@ -43,7 +43,7 @@ has a first example.
 
 from __future__ import annotations
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 from . import materials, units
 from .environment import MemoryLimitExceeded, check_environment, limit_memory, limit_threads

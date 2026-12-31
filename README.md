@@ -9,7 +9,7 @@ The links are absolute because PyPI shows this file too, where relative ones bre
 [![Documentation](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/docs.yml/badge.svg?branch=main)](https://photonic-forces.github.io/phofo_sim/)
 [![CI](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Photonic-Forces/phofo_sim/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/phofo_sim)](https://pypi.org/project/phofo_sim/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25537742.svg)](https://doi.org/10.5281/zenodo.25537742)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25807312.svg)](https://doi.org/10.5281/zenodo.25807312)
 
 phofo_sim is an open-source Python package for simulating nanophotonic, nanomechanical and optomechanical devices. It
 solves the 3D equations by the finite-element method, using the [NGSolve](https://ngsolve.org) finite-element library and
@@ -28,6 +28,8 @@ its mesher [Netgen](https://github.com/NGSolve/netgen). It was originally develo
   their dissipation dilution. Thin films (trampolines, membranes) as plates, released with geometric nonlinearity.
 * Driven responses to dipoles and plane waves, waveguide ports and transmission, absorption and extinction cross
   sections. Poles and residues of a driven response by projection on eigenmodes or by AAA rational fits.
+* Metals and other materials whose permittivity follows the frequency, in modes and in driven responses: plasmons with
+  their loss split into what leaves and what each region absorbs.
 * Heat: steady and harmonic responses, thermal modes, reduced models for responses in time, time stepping, interfaces
   with a thermal boundary conductance, radiating faces and material constants that follow the temperature. From
   these: photothermal forces, their dynamical backaction, thermo-optic shifts and bistability.

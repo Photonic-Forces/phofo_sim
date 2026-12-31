@@ -19,9 +19,9 @@ authors:
     given-names: Ewold
     affiliation: "AMOLF, Amsterdam, the Netherlands"
     orcid: "https://orcid.org/0000-0002-0276-8430"
-version: 0.4.1
-date-released: 2026-12-22
-doi: 10.5281/zenodo.25537742
+version: 0.5.0
+date-released: 2026-12-31
+doi: 10.5281/zenodo.25807312
 license: Apache-2.0
 repository-code: "https://github.com/Photonic-Forces/phofo_sim"
 keywords:

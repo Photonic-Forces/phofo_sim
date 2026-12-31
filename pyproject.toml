@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phofo_sim"
-version = "0.4.1"
+version = "0.5.0"
 description = "3D finite-element simulations of nanophotonic, nanomechanical and optomechanical devices, on NGSolve"
 readme = "README.md"
 license = "Apache-2.0"
