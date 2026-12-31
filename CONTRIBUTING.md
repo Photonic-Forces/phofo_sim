@@ -95,7 +95,10 @@ result, and the check is recorded:
   `phofo_sim/benchmarks/BENCHMARK_DATA.md`;
 * what was compared, the result and what limits its accuracy in the topic's file in
   [validation/record](validation/record/), with its row in the summary of [VALIDATION.md](VALIDATION.md); then
-  `python docs/validation.py` writes the contents of VALIDATION.md again.
+  `python docs/validation.py` writes the contents of VALIDATION.md again. The row's status is one of the words the
+  summary defines (*pass*, *explained*, *open*, *not reproduced*) and nothing else; a remark goes in the column
+  "agreement". `pytest tests/test_validation_record.py` checks this in a second. The site is only built after the
+  merge.
 
 **Build the documentation** after changing a docstring, a notebook or the validation record, if you can:
 

@@ -26,6 +26,15 @@ def test_the_contents_list_every_section():
     assert validation.with_contents(record) == record, "run: python docs/validation.py"
 
 
+def test_the_site_can_show_the_record(tmp_path):
+    """The documentation's build writes its pages from the record, and stops at a status the summary does not define.
+
+    The checks of a pull request do not build the documentation, so it would only fail after the merge.
+    """
+    validation.write(tmp_path)
+    assert (tmp_path / "record.md").exists()
+
+
 def test_every_link_of_the_record_leads_somewhere():
     """The files that the record and the benchmark data link to exist, and have the heading a link names."""
     anchors = {path: {anchor for _, _, anchor in validation.headings(read(path))} for path in [*RECORD, DATA]}
