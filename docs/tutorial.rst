@@ -25,8 +25,9 @@ The manual
 - :doc:`tutorial/13_heat`
 - :doc:`tutorial/14_heat_in_time`
 - :doc:`tutorial/15_gold_nanoparticles`
-- :doc:`tutorial/16_piezoelectricity`
-- :doc:`tutorial/17_transducers`
+- :doc:`tutorial/16_plasmons`
+- :doc:`tutorial/17_piezoelectricity`
+- :doc:`tutorial/18_transducers`
 - :doc:`Concepts <tutorial/concepts>`: the terms the notebooks use but do not define
 
 Device studies
@@ -63,8 +64,9 @@ These go further into one structure each, with the physics and the comparisons w
    tutorial/13_heat
    tutorial/14_heat_in_time
    tutorial/15_gold_nanoparticles
-   tutorial/16_piezoelectricity
-   tutorial/17_transducers
+   tutorial/16_plasmons
+   tutorial/17_piezoelectricity
+   tutorial/18_transducers
    tutorial/concepts
 
 .. toctree::

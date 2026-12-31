@@ -77,8 +77,9 @@ from ..problem import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from typing import Any
 
-    from ngsolve import FESpace, Mesh
+    from ngsolve import CoefficientFunction, FESpace, Mesh
     from ngsolve.comp.pml import PML
 
     from ...materials import Material
@@ -226,20 +227,59 @@ def assembled_forms(
     tuple of ngsolve.BilinearForm
         The assembled (a, m).
     """
-    mesh = space.mesh
+    sign, volume = _prepared_volume(space.mesh, pml, quadrature_order, regions)
+    E, v = space.TnT()  # trial field (the unknown E) and test field
+    a = BilinearForm(space)
+    a += sign * curl(E) * curl(v) * dx(**volume)
+    with TaskManager():
+        a.Assemble()
+    permittivity = {region: material.permittivity for region, material in materials.items()}
+    return a, mass_form(space, permittivity, pml, quadrature_order, regions)
+
+
+def _prepared_volume(
+    mesh: Mesh, pml: Mapping[str, PML] | None, quadrature_order: int, regions: Sequence[str] | None
+) -> tuple[CoefficientFunction | int, dict[str, Any]]:
+    """Sets the PML on the mesh. Returns the sign of the integrands and the options of ``dx``."""
     orientation = pml_orientation(mesh, pml)  # -1 on mirrored PML elements (swept layers), else None
-    sign = 1 if orientation is None else orientation
     apply_pml(mesh, pml)
     volume = {"intrules": quadrature_rule(quadrature_order)}
     if regions is not None:
         volume["definedon"] = mesh.Materials("|".join(regions))
-    E, v = space.TnT()  # trial field (the unknown E) and test field
-    permittivity = mesh.MaterialCF({region: material.permittivity for region, material in materials.items()})
-    a = BilinearForm(space)
-    a += sign * curl(E) * curl(v) * dx(**volume)
+    return (1 if orientation is None else orientation), volume
+
+
+def mass_form(
+    space: FESpace,
+    permittivity: Mapping[str, complex],
+    pml: Mapping[str, PML] | None,
+    quadrature_order: int,
+    regions: Sequence[str] | None = None,
+) -> BilinearForm:
+    """The integral m of the module docstring alone, assembled on a space of E: all that changes with ε.
+
+    Parameters
+    ----------
+    space : ngsolve.FESpace
+        The space of E (`optical_space`).
+    permittivity : dict of str to complex
+        ``{region name: ε}``; 0 in a region not named.
+    pml : dict of str to ngsolve.comp.pml.PML, or None
+        The PML of each region, as for `forms`. It is set on the mesh.
+    quadrature_order : int
+        Integration order.
+    regions : sequence of str, optional
+        The regions to integrate over. Default: all.
+
+    Returns
+    -------
+    ngsolve.BilinearForm
+        The assembled m.
+    """
+    sign, volume = _prepared_volume(space.mesh, pml, quadrature_order, regions)
+    E, v = space.TnT()
     m = BilinearForm(space)
-    m += sign * permittivity * E * v * dx(**volume)  # E * v: the plain dot product, no complex conjugate
+    m += sign * space.mesh.MaterialCF(dict(permittivity), default=0) * E * v * dx(**volume)  # no complex conjugate
     with TaskManager():
-        a.Assemble()
         m.Assemble()
-    return a, m
+    return m

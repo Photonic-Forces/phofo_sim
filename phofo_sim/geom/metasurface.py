@@ -210,6 +210,7 @@ def cell(
             *(complex(layer.material.permittivity) for layer in layers),
             complex(superstrate.permittivity),
         ),
+        optical_data=tuple(m.optical_data for m in (substrate, *(layer.material for layer in layers), superstrate)),
     )
     recipe = _recipe(lattice, layers, wavelength, below=below, above=above, pml=pml, pml_strength=pml_strength)
     return Structure(

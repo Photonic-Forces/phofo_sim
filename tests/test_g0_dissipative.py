@@ -30,6 +30,7 @@ from phofo_sim.physics.optomechanics.g0 import (
     Coupling,
 )
 from phofo_sim.physics.problem import pml_set
+from phofo_sim.physics.thermal.sources import optical_energy
 from phofo_sim.results import ModeSet
 
 REAL_KEYS = ("g_mb", "g_pe", "g_mb_surface", "effective_mass", "x_zpf", "symmetry_factor")
@@ -177,9 +178,25 @@ def test_the_in_phase_and_out_of_phase_motions_add_up_to_the_mode(beam):
         assert in_phase[key] - 1j * out_of_phase[key] == pytest.approx(expected, rel=1e-10)
 
 
-def test_a_dispersive_material_changes_the_complex_coupling_only(beam, tables):
-    """Material.dispersion adds to the denominator of the complex coupling, by its share; the real g0 (MB, PE and
-    the surface form alike) does not take it."""
+def test_a_material_without_photoelastic_constants_can_be_left_out(beam, tables, monkeypatch):
+    """As Gold and Aluminium, which have none: g0 raises, and says what to do; with ``photoelastic_regions=[]`` it gives
+    the moving boundary as it was, and no photoelastic part."""
+    model, sound, light = beam
+    plain = tables[3][0]
+    for material in model.materials.values():
+        monkeypatch.setattr(material, "photoelastic", None)
+    with pytest.warns(SimulationWarning), pytest.raises(ValueError, match="leave it out of photoelastic_regions"):
+        g0(light[:1], sound[:1], quiet=True, dissipative=True)
+    with pytest.warns(SimulationWarning):
+        row = g0(light[:1], sound[:1], quiet=True, dissipative=True, photoelastic_regions=[])[0]
+    for key in ("g_mb", "g_mb_surface", "g_mb_qnm", "g_mb_surface_qnm"):
+        assert row[key] == pytest.approx(plain[key], rel=1e-10, abs=0), key
+    assert row["g_pe"] == row["g_pe_qnm"] == 0 and plain["g_pe"] != 0
+
+
+def test_a_dispersive_material_adds_to_what_the_coupling_is_divided_by(beam, tables):
+    """Material.dispersion adds to the denominator of the complex coupling and of the volume form, by its share, and to
+    the norm of the real PE and surface terms, by the same factor for both."""
     model, sound, light = beam
     light, sound = light[:1], sound[:1]
     plain = tables[3][0]
@@ -189,11 +206,17 @@ def test_a_dispersive_material_changes_the_complex_coupling_only(beam, tables):
             material.dispersion = 0.5 * material.permittivity
         with pytest.warns(SimulationWarning):
             row = g0(light, sound, quiet=True, dissipative=True)[0]
+        energy = optical_energy(model, light[0])
     finally:
         for material in solids:
             material.dispersion = 0.0
     assert abs(row["dispersion_share"]) > 0.05 and plain["dispersion_share"] == 0
-    for key in REAL_KEYS:
-        assert row[key] == pytest.approx(plain[key], rel=1e-12, abs=0)
+    left = 1 - row["dispersion_share"]
+    assert row["g_mb"] == pytest.approx(plain["g_mb"] * left, rel=1e-10, abs=0)
+    # Of |E|², which for a leaky mode is not that of E·E; to 1e-5, as `optical_energy` has another quadrature order.
+    of_norm = optical_energy(model, light[0]) / energy
+    assert 0.9 < of_norm < 0.95
+    for key in ("g_pe", "g_mb_surface"):
+        assert row[key] == pytest.approx(plain[key] * of_norm, rel=1e-5, abs=0)
     for key in ("g_mb_qnm", "g_pe_qnm", "g_mb_surface_qnm"):
         assert row[key] == pytest.approx(plain[key] * (1 - row["dispersion_share"]), rel=1e-10)

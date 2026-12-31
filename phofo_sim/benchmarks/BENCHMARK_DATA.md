@@ -3,7 +3,7 @@
 Values read from the papers in the Zotero library on 6 November 2026, as input for `references.toml`.
 Every value has its location in the paper.
 
-The file is in eight parts by subject ([Contents](#contents)), with an index of every paper and design below it.
+The file is in ten parts by subject ([Contents](#contents)), with an index of every paper and design below it.
 
 Labels:
 - **DESIGN**: nominal geometry as published.
@@ -26,7 +26,9 @@ data sets. The papers on heat in time and nanoparticles ([Part 6](#part-6-heat-i
 11 and 12 December 2026, with the supplements they have. The dissipative coupling ([Part
 7](#part-7-dissipative-coupling-the-complex-g0)) was read on 11 and 12 December 2026 from Primo 2020's data sets and
 models. The piezoelectric devices ([Part 8](#part-8-piezoelectric-devices-15-december-2026)) were read on 15
-December 2026 with their supplements, Stockill 2022 from its arXiv version.
+December 2026 with their supplements, Stockill 2022 from its arXiv version. The metals with ε(ω) ([Part
+10](#part-10-metals-with-εω-29-december-2026)) were read on 29 December 2026 from the arXiv versions, with `pdftotext` and rendered
+pages.
 
 ## Contents
 
@@ -130,6 +132,10 @@ December 2026 with their supplements, Stockill 2022 from its arXiv version.
   - [Bochmann et al., Nat. Phys. 9, 712 (2013), doi 10.1038/nphys2748](#bochmann-et-al-nat-phys-9-712-2013-doi-101038nphys2748)
   - [Han, Zou & Tang, PRL 117, 123603 (2016), doi 10.1103/PhysRevLett.117.123603](#han-zou--tang-prl-117-123603-2016-doi-101103physrevlett117123603)
   - [Chu et al., Science 358, 199 (2017), doi 10.1126/science.aao1511](#chu-et-al-science-358-199-2017-doi-101126scienceaao1511)
+- [Part 10. Metals with ε(ω) (29 December 2026)](#part-10-metals-with-εω-29-december-2026)
+  - [Lalanne et al., JOSA A 36, 686 (2019), doi 10.1364/JOSAA.36.000686, arXiv 1811.11751](#lalanne-et-al-josa-a-36-686-2019-doi-101364josaa36000686-arxiv-181111751)
+  - [Sauvan et al., PRL 110, 237401 (2013), doi 10.1103/PhysRevLett.110.237401, arXiv 1304.8110](#sauvan-et-al-prl-110-237401-2013-doi-101103physrevlett110237401-arxiv-13048110)
+  - [Metals with ε(ω), read but not used](#metals-with-εω-read-but-not-used)
 <!-- contents: end -->
 
 Section titles are referred to from the code (`BENCHMARK_DATA.md, "Defect tapers"` and the like): keep them when
@@ -206,6 +212,8 @@ geometry can only be matched to the accuracy of our reconstruction of it.
 | [Bochmann 2013](#bochmann-et-al-nat-phys-9-712-2013-doi-101038nphys2748) | 8 | [doi 10.1038/nphys2748](https://doi.org/10.1038/nphys2748) | Beam only; electrodes inferred from C = 12 fF | Measured only: extensional modes and the static tuning, to a factor of 2 |
 | [Han 2016](#han-zou--tang-prl-117-123603-2016-doi-101103physrevlett117123603) | 8 | [doi 10.1103/PhysRevLett.117.123603](https://doi.org/10.1103/PhysRevLett.117.123603) | Stack complete but the oxide; LC resonator only in part | HBAR g in the parallel-plate limits (1.9, 50 MHz) and the FSR |
 | [Chu 2017](#chu-et-al-science-358-199-2017-doi-101126scienceaao1511) | 8 | [doi 10.1126/science.aao1511](https://doi.org/10.1126/science.aao1511) | Stack and disk complete; E0 a number only | HBAR g by their Eqs. S1-S4 (310 kHz, × 0.85 = 260), transverse offsets, FSR |
+| [Lalanne 2019](#lalanne-et-al-josa-a-36-686-2019-doi-101364josaa36000686-arxiv-181111751) | 10 | [doi 10.1364/JOSAA.36.000686](https://doi.org/10.1364/JOSAA.36.000686); [arXiv 1811.11751](https://arxiv.org/abs/1811.11751) | Complete (three benchmarks, all codes tabulated) | The plasmonic crystal's mode (Table 2) |
+| [Sauvan 2013](#sauvan-et-al-prl-110-237401-2013-doi-101103physrevlett110237401-arxiv-13048110) | 10 | [doi 10.1103/PhysRevLett.110.237401](https://doi.org/10.1103/PhysRevLett.110.237401); [arXiv 1304.8110](https://arxiv.org/abs/1304.8110) | Complete | A gold rod: mode, Ṽ, decay rate (Fig. 2); a gold sphere's pole (Table S1) |
 
 ## Data repositories
 
@@ -5050,3 +5058,49 @@ arXiv (2004.05515).
 - **Sapphire's expansion** [read NIST SCD record Z00627: White & Roberts, High Temp.-High Press. 15, 321 (1983)]:
   α along c and in the ab plane, 20 to 1000 K. The record's caution calls them mean coefficients from 293 K; the
   values are the instantaneous α (`materials.sapphire`, comment). Cross-check: Burghartz & Schulz 1994 (Z00625).
+
+## Part 10. Metals with ε(ω) (29 December 2026)
+
+For `plasmon_modes`: modes and driven solves with ε at their own frequency (``dispersive=True``). Both papers take
+exp(-iωt); a wavelength 2πc/ω̃ then has a positive imaginary part, and Q = Re λ̃ / (2 Im λ̃).
+
+### Lalanne et al., JOSA A 36, 686 (2019), [doi 10.1364/JOSAA.36.000686](https://doi.org/10.1364/JOSAA.36.000686), [arXiv 1811.11751](https://arxiv.org/abs/1811.11751)
+
+A benchmark of eight solvers of quasinormal modes (Table 1); locations are those of the arXiv version.
+
+- **Example 1, used** (Sec. 3.1, Fig. 2, Table 2) [SIM]: squares of side w = 0.25a on a square lattice a, in air;
+  ε = 1 - ω_p²/(ω² + iωγ), ω_p a/2πc = 1, γ = 0.01 ω_p; H along the squares; the lowest mode at k_x = 0.5 π/a, k_y = 0
+  (Fig. 2's caption). ω̃a/2πc: FMM1 0.23107438 - 0.0001445244i, FMM2 0.23107368 - 0.0001440116i, FMM3 (extrapolated)
+  0.23107371 - 0.0001440087i, FEM1 0.23107370 - 0.0001440083i, FEM2 0.23107047 - 0.0001441258i, FEM3
+  0.23107349 - 0.0001440188i, FEM4 0.23107496 - 0.0001439568i. The normalized H at a square's middle is also in the table; not
+  compared (the standing wave between mirrors is another normalization).
+- **Example 3, the cylinder used** (Sec. 3.3, Fig. 7, Table 6) [SIM]: silver, 70 nm across and 65 nm high, on 8 nm of polymer
+  (n = 1.5) on gold. Silver: ε = 1 - ω_p²/(ω² + iωγ), 2πc/ω_p = 138 nm, γ = 0.0023 ω_p. Gold: ε = 6 - ω₁²/(ω² + iωγ₁)
+  - (3/2) ω₂²/(ω² - ω₂² + iωγ₂), ω₁ = 1.317 × 10¹⁶, γ₁ = 6.216 × 10¹³, ω₂ = 4.572 × 10¹⁵, γ₂ = 1.332 × 10¹⁵ rad/s
+  (Fig. 7a, printed for exp(+iωt)). λ̃ (µm) and Ṽ (10⁻⁴ µm³) of the magnetic-dipole mode: FMM1 0.66369 + 0.01480i, 0.645 +
+  0.0427i; FMM3 (extrapolated) 0.663557 + 0.0146866i, 0.63898 + 0.04616i; FEM1 0.66356 + 0.014687i, 0.6420 + 0.045631i; FEM3
+  0.6644 + 0.01452i, 0.58 + 0.0400i; FD 0.6753 + 0.0150i, 0.523 + 0.040i.
+  - **The place of the dipole**: along z, in the middle of the film, 25√2 nm from the axis. The angle is not printed. Fig. 7b
+    has the cube's at x = y = 25 nm, at 45° to its two modes [derived: the same here, for on the axis of one mode Ṽ is half as
+    large, 0.31, which no code has; a mode as e^{iφ} gives the value at 45° at every angle].
+  - **Not used**: the cube of 65 nm with corners rounded to 4 nm (Table 4: 0.66501 to 0.66585 + 0.0154 to 0.0156i by four FEM
+    codes) and with sharp ones (Table 5).
+- **Example 2, not used** (Sec. 3.2, Table 3): a free-standing gold membrane with a periodic row of slits.
+
+### Sauvan et al., PRL 110, 237401 (2013), [doi 10.1103/PhysRevLett.110.237401](https://doi.org/10.1103/PhysRevLett.110.237401), [arXiv 1304.8110](https://arxiv.org/abs/1304.8110)
+
+- **Gold** (p. 4): ε = 1 - ω_p²/(ω² + iωγ), ω_p = 1.26 × 10¹⁶ s⁻¹, γ = 1.41 × 10¹⁴ s⁻¹.
+- **The rod** (Fig. 2) [SIM]: a cylinder, D = 30 nm, L = 100 nm, in n = 1.5; 2πc/ω̃ = 920 + 47i nm; for a dipole on the axis
+  and along it, 10 nm from the end, V = (5 - 0.4i) λ³/10⁴ (p. 4). phofo_sim's Ṽ is the same definition (their Eq. 9).
+- **The decay rate beside it** [fig]: the circles of Fig. 2b, their fully vectorial solution, read at 400 dpi (1.78 px per
+  unit, 1.19 px per nm, so ±2 and ±1 nm): 147 at 870 nm, 346 at 905, 417 at 924, 343 at 950, 251 at 970, 162 at 1000, 94 at
+  1050, 44 at 1200.
+- **A sphere** (supplement, caption of Table S1): radius 100 nm in air, the same gold, 2πc/ω̃ = 0.607 + 0.239i µm.
+- **Two rods** (Fig. 3), not used: 20 × 80 and 85 × 145 nm, 45 nm apart: 933 + 77i and 958 + 108i nm.
+
+### Metals with ε(ω), read but not used
+
+Gold rods with Sauvan's or nearly his parameters, computed with FDTD or by a dipole's response, to two or three digits:
+Ge & Hughes ([arXiv 1501.05868](https://arxiv.org/abs/1501.05868)), two rods of 30 × 100 nm end to end 20 nm apart in line,
+291.06 - 20.28i THz; Kamandar Dezfouli & Hughes ([arXiv 1801.03837](https://arxiv.org/abs/1801.03837)), a cuboid of
+30 × 100 × 30 nm in n = 1.5, 1.46 - 0.09i eV, and two of them 20 nm apart, 1.29 - 0.11i eV.

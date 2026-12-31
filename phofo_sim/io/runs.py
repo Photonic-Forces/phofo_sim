@@ -68,6 +68,7 @@ if TYPE_CHECKING:
     from ..mesh import MeshSettings
     from ..model import Model, Structure
     from ..physics.mechanics.film.model import Plate
+    from ..solve.driven.layers import Stack
 
 MANIFEST, MESH, FIELDS = "manifest.json", "mesh.vol.gz", "fields.npz"
 GEOMETRY = "geometry.brep"  # the geometry of a structure that no builder made (an OCC BREP file)
@@ -276,7 +277,7 @@ def _model_part(model: Model, folder: Path) -> tuple[dict[str, Any], dict[str, A
         materials={region: _material_record(m) for region, m in model.structure.materials.items()},
         nominal=model.structure.nominal,
         pml=asdict(model.structure.pml) if model.structure.pml is not None else None,
-        stack=asdict(model.structure.stack) if model.structure.stack is not None else None,
+        stack=_stack_record(model.structure.stack),
         **({} if built else {"geometry": geometry, "declared": _declarations(model.structure)}),
     )
     mesh = dict(
@@ -341,7 +342,17 @@ def _material_record(material: Material) -> dict[str, Any]:
         dielectric=material.dielectric,
         electro_optic=material.electro_optic,
         thermal_expansion=expansion_record(material.thermal_expansion),
+        optical_data=None if material.optical_data is None else material.optical_data.record(),
     )
+
+
+def _stack_record(stack: Stack | None) -> dict[str, Any] | None:
+    """The planar layers of a periodic cell; each medium's optical data as `_material_record` keeps a material's."""
+    if stack is None:
+        return None
+    record = {f.name: getattr(stack, f.name) for f in fields(stack)}
+    record["optical_data"] = [None if data is None else data.record() for data in stack.optical_data]
+    return record
 
 
 def _thermal_record(thermal: ThermalConstants | None) -> dict[str, Any] | None:
@@ -621,9 +632,12 @@ def _rebuild(record: dict[str, Any], folder: Path) -> Structure:
     structure.materials = {region: _material(m) for region, m in record["materials"].items()}
     structure.nominal = record["nominal"]
     if record.get("stack") is not None:  # runs saved before 18 December 2026 have none
+        from ..materials.optical_data import optical_data_from_record
         from ..solve.driven.layers import Stack
 
-        structure.stack = Stack(**record["stack"])
+        stack = dict(record["stack"])  # runs saved before 29 December 2026 have no optical data
+        stack["optical_data"] = tuple(optical_data_from_record(data) for data in stack.get("optical_data", ()))
+        structure.stack = Stack(**stack)
     return structure
 
 
@@ -632,6 +646,7 @@ def _material(record: dict[str, Any]) -> Material:
     curve in temperature, which is not kept). Runs saved before 18 December 2026 keep neither the piezoelectric,
     dielectric and electro-optic matrices nor α(T): None then."""
     from ..materials.base import Constant, Material, ThermalConstants
+    from ..materials.optical_data import optical_data_from_record
     from ..physics.mechanics.cooldown import expansion_from_record
 
     material = Material(
@@ -649,6 +664,7 @@ def _material(record: dict[str, Any]) -> Material:
         dielectric=record.get("dielectric"),
         electro_optic=record.get("electro_optic"),
         thermal_expansion=expansion_from_record(record.get("thermal_expansion")),
+        optical_data=optical_data_from_record(record.get("optical_data")),  # none before 29 December 2026
     )
     thermal = record.get("thermal")  # runs saved before 1 December 2026 have none
     if thermal is not None:  # set after: the constants above already hold its values

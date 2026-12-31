@@ -211,7 +211,7 @@ class ModeVolume:
         self.dispersion_share = complex(prepared["dispersion_share"])
         self.frequency = complex(mode.frequency)
         self.wavelength = float(wavelength_um(self.frequency.real))
-        self._permittivity = coupling.permittivity
+        self._permittivity = coupling.for_mode(mode).permittivity
         self._pml = set(model.pml("optics") or {})
 
     def inverse(

@@ -57,6 +57,7 @@ from ..physics.thermal.curves import ThermalState
 from ..results.bands import Bands
 from ..results.coupling import CouplingTable
 from ..results.modes import Mode, ModeSet
+from ..solve.eigen.dispersive import with_materials_of
 from ..solve.eigen.modes import grid_function, model_forms, split_potential
 
 if TYPE_CHECKING:
@@ -74,7 +75,16 @@ if TYPE_CHECKING:
 # ------------------------------------------------------------------------------------------------------ modes
 
 # What a run folder keeps of a Mode beside its field (restore_modes puts a mode back together)
-SAVED_MODE_FIELDS = ("number", "frequency", "residual", "symmetry", "pml_share", "normalization", "diagnostics")
+SAVED_MODE_FIELDS = (
+    "number",
+    "frequency",
+    "residual",
+    "symmetry",
+    "pml_share",
+    "normalization",
+    "diagnostics",
+    "permittivities",
+)
 
 
 def modes_record(modes: ModeSet, store: FieldStore) -> dict[str, Any]:
@@ -206,10 +216,16 @@ def _restore_modes(
                 model.mesh, order=saved["potential_order"], complex=True
             )  # its DOF, whatever its Dirichlet faces
             potential = grid_function(space, store.get(f"potential{i}"))
+        permittivities = saved.get("permittivities")  # of a solve with dispersive=True: the ε of this mode's own M
+        if permittivities:
+            permittivities = {region: tuple(map(complex, values)) for region, values in permittivities.items()}
         if check:
-            residual, floor = _residual(
-                problem, a_abs, vector, saved["frequency"], _shift(record["parameters"], problem)
-            )
+            reference = _shift(record["parameters"], problem)
+            if permittivities:  # each mode was solved near itself, not near `near`
+                own = {**model.materials}
+                own.update({r: own[r].with_permittivity(*values) for r, values in permittivities.items()})
+                problem, reference = with_materials_of(model._with_materials(own, model.structure.stack), problem), None
+            residual, floor = _residual(problem, a_abs, vector, saved["frequency"], reference)
         else:  # the residual when solved
             residual, floor = saved["residual"], 0.0
         floors.append(floor)
@@ -228,6 +244,7 @@ def _restore_modes(
                 normalization=saved["normalization"],
                 diagnostics=saved["diagnostics"],
                 potential=potential,
+                permittivities=permittivities or None,
             )
         )
     del problems  # the assembled matrices; the fields keep only their spaces

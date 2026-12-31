@@ -88,7 +88,8 @@ from ...physics.optics import forms as optical_forms
 from ...physics.optics.forms import assembled_forms, optical_space
 from ...physics.problem import BlochCondition, pml_set
 from ...units import FREQUENCY_UNITS, frequency_unit
-from ..eigen.modes import _normalized, grid_function
+from ..eigen.dispersive import with_materials_of
+from ..eigen.modes import grid_function, normalized_vectors
 from . import cross_section
 from .scattered import wavenumber
 
@@ -553,7 +554,7 @@ def _guided(
             f"modes found {np.round(result.quality_factors, 1).tolist()}). Is the waveguide guiding there, and the "
             f"symmetry class one of its guided modes'?"
         )
-    fields = _normalized(problem, result)
+    fields = normalized_vectors(problem, result)
     travelling = [
         i for i in good if _travels_with(model, port, grid_function(problem.space, fields[:, i], result.free_dofs), k)
     ]
@@ -769,7 +770,8 @@ class PortMode:
     steps : list of complex
         The slab mode's frequency at each step of the search for β; none with ``solver="2d"``.
     slope : float, optional
-        The slope df/dβ of the band at β (Hz per µm⁻¹): v_g / 2π. None with ``solver="2d"``.
+        The slope df/dβ of the band at β (Hz per µm⁻¹): v_g / 2π, at a fixed ε (also of a dispersive solve, whose
+        group velocity is lower by the share of the energy that ω ∂ε/∂ω adds). None with ``solver="2d"``.
     wall_share : float, default 0.0
         The share of the mode's energy at the walls of the port's window (`wall_share`); 0 without a window.
     """
@@ -869,6 +871,9 @@ class PortModes:
         The symmetry class of the driven solve.
     order : int
         Element order.
+    dispersive : bool, default False
+        Whether each frequency takes the ε of the materials at that frequency (`at`): for the modes of the ports and for
+        what launches and measures them.
 
     Attributes
     ----------
@@ -877,14 +882,46 @@ class PortModes:
     """
 
     def __init__(
-        self, model: Model, problem: EigenProblem, free_dofs: NDArray[np.integer], symmetry: SymmetryClass, order: int
+        self,
+        model: Model,
+        problem: EigenProblem,
+        free_dofs: NDArray[np.integer],
+        symmetry: SymmetryClass,
+        order: int,
+        dispersive: bool = False,
     ) -> None:
+        self.dispersive = dispersive
+        self._at = {}  # the last frequency: its (model, problem)
         self.model, self.problem, self.free = model, problem, free_dofs
         self.symmetry, self.order = symmetry, order
         self.solved = {}  # (port name, frequency): PortMode
         self._chi = {}
-        self._window_forms = {}  # port name: (A, M) of the port's slab alone
+        self._window_forms = {}  # (port name, frequency if dispersive): (A, M) of the port's slab alone
         self._projections = {}  # port name: what puts a 2D mode on its slab
+
+    def at(self, frequency: complex) -> tuple[Model, EigenProblem]:
+        """The model and the problem at one frequency.
+
+        Parameters
+        ----------
+        frequency : complex
+            The frequency, in Hz.
+
+        Returns
+        -------
+        model : Model
+            With `dispersive` the model with the ε at that frequency; else the model.
+        problem : EigenProblem
+            The problem with the M of that ε, kept until another frequency is asked for.
+        """
+        if not self.dispersive:
+            return self.model, self.problem
+        frequency = complex(frequency)
+        if frequency not in self._at:
+            self._at.clear()  # its memory first
+            model = self.model.at(frequency)
+            self._at[frequency] = model, with_materials_of(model, self.problem)
+        return self._at[frequency]
 
     def chi(self, x_cut: float) -> NDArray[np.floating]:
         """The cut χ across the model at one x, on the free DOF.
@@ -930,7 +967,8 @@ class PortModes:
         callable
             The function v -> A_λ v, for a vector v on the free DOF.
         """
-        shifted = shifted_matrix(self.problem.a.mat, self.problem.m.mat, self.problem.eigenvalue_of(frequency))
+        problem = self.at(frequency)[1]
+        shifted = shifted_matrix(problem.a.mat, problem.m.mat, problem.eigenvalue_of(frequency))
         return matvec_on_free_dofs(shifted, self.free)
 
     def port_operator(self, port: Port, frequency: complex) -> Callable[[np.ndarray], np.ndarray]:
@@ -952,13 +990,16 @@ class PortModes:
         """
         if port.window is None:
             return self.operator(frequency)
-        if port.name not in self._window_forms:
-            model, problem = self.model, self.problem
+        key = port.name, complex(frequency) if self.dispersive else None
+        if key not in self._window_forms:
+            model, problem = self.at(frequency)
             regions = slab_regions(model, port)
-            self._window_forms[port.name] = assembled_forms(
+            for other in [k for k in self._window_forms if k[1] != key[1]]:
+                del self._window_forms[other]
+            self._window_forms[key] = assembled_forms(
                 problem.space, model.materials, model.pml("optics"), problem.quadrature_order, regions
             )
-        a, m = self._window_forms[port.name]
+        a, m = self._window_forms[key]
         return matvec_on_free_dofs(shifted_matrix(a.mat, m.mat, self.problem.eigenvalue_of(frequency)), self.free)
 
     def mode(self, port: Port | str, frequency: complex, guess: float | None = None) -> PortMode:
@@ -1012,7 +1053,7 @@ class PortModes:
     def _solve(self, port: Port, frequency: complex, guess: float | None, slope: float | None) -> PortMode:
         """The PortMode of a port at `frequency`: β, and the mode travelling in and the one travelling out, each
         scaled to unit power and to the phase of the module's convention."""
-        model, problem, free = self.model, self.problem, self.free
+        (model, problem), free = self.at(frequency), self.free
         if port.solver == "2d":
             beta, fields = self._from_cross_section(port, frequency, guess)
             found = BandPoint(beta, complex(np.real(frequency)), [], None, None)
@@ -1024,7 +1065,7 @@ class PortModes:
                 slab, result, i = (
                     found.solve if k > 0 else _guided(model, port, self.symmetry, self.order, k, frequency)
                 )
-                fields.append(grid_function(slab.space, _normalized(slab, result)[:, i], result.free_dofs))
+                fields.append(grid_function(slab.space, normalized_vectors(slab, result)[:, i], result.free_dofs))
         apply = self.operator(frequency)
         chi = self.chi(port.position)
         vectors = []
@@ -1050,7 +1091,7 @@ class PortModes:
     ) -> tuple[float, tuple[GridFunction, GridFunction]]:
         """(β, the mode along +x and along -x on the slab) from the port's cross-section: the mode of β nearest the
         guess, or of the highest β without one."""
-        found = cross_section.modes(self.model, port, frequency, self.symmetry, n_modes=2, near=guess)
+        found = cross_section.modes(self.at(frequency)[0], port, frequency, self.symmetry, n_modes=2, near=guess)
         if not found:
             raise RuntimeError(
                 f"Port {port.name}: its cross-section has no guided mode at {np.real(frequency) / 1e12:.4g} THz. Is "

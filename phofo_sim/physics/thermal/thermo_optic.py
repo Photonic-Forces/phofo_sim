@@ -135,7 +135,7 @@ def static_shift(
                         f"The solids {sorted(set(coupling.solids) - set(elastooptic))} have no photoelastic constants: "
                         f"their photoelastic shift under the thermal strain is left out."
                     )
-                shifts = coupling.shifts(
+                shifts = coupling.for_mode(optical).shifts(
                     optical.field, prepared, components, extended, photoelastic_regions=elastooptic
                 )
             finally:

@@ -343,6 +343,31 @@ class ShiftedSolver:
         self._pardiso = MklPardiso(first, self.symmetry, stored=True, positive_definite=self.positive_definite)
         self._shift = shift
 
+    def replace_m(self, m_matrix: BaseMatrix | sp.spmatrix) -> None:
+        """Another M from the next `solve` on, as for a material whose ε follows the frequency.
+
+        The ordering of the factorization is kept where the new M has its entries at the same places, as a form of the
+        same space has; else it is found again.
+
+        Parameters
+        ----------
+        m_matrix : ngsolve.BaseMatrix or scipy sparse matrix
+            M, of the same kind and size as the one before, and with the same symmetry.
+        """
+        self.m_matrix, self._shift = m_matrix, None
+        if self._pardiso is None:
+            return
+        free = self.free_dofs
+        self._apply_m = matvec_on_free_dofs(m_matrix, free)
+        before = self._pattern
+        a = sparse.csr_matrix((self._a_values, before.indices, before.indptr), shape=before.shape)
+        m = stored_form(to_scipy(m_matrix, None if sparse.issparse(m_matrix) else free), self.symmetry)
+        pattern, (a_values, m_values) = _on_one_pattern([a, m])
+        if pattern.nnz != before.nnz:
+            self.close()  # the next solve starts anew
+        else:
+            self._a_values, self._m_values = a_values, m_values
+
     def close(self) -> None:
         """Free the memory of the factorization and of the stored A and M. Closing it again does nothing."""
         if self._pardiso is not None:

@@ -6,7 +6,7 @@
         EigenProblem: the assembled matrices A and M, and the conversion between λ and frequency.
     optics/
         Maxwell's equations for E (HCurl elements); ``optics.solve``; the complex mode volume and the shift of a
-        small particle (mode_volume.py).
+        small particle (mode_volume.py); the warning for a metal's ε taken far from where it is used (dispersion.py).
     mechanics/
         Elasticity of the solid regions (anisotropic C, any crystal orientation), the mirror conditions on oblique
         planes (constraints.py), a static stress (prestress.py, release.py) and thin films as plates (film/);

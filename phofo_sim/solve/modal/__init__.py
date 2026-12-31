@@ -21,6 +21,10 @@ so x is a rational function of λ, with poles at the eigenvalues and residues -x
 a_n; `aaa` fits a rational function to x sampled at the driven frequencies, and reads the poles (the complex
 frequencies, Q) and residues (the mode shapes, times how strongly the source drives them) from the fit.
 
+Both need one M at every λ. A response with ``driven.solve(..., dispersive=True)`` has an M(λ) per frequency: x is then
+no such sum, its poles are those of ε(ω) too, and a mode is not orthogonal to another. `project` and `aaa` refuse it; for
+the resonances there is ``optics.solve(..., dispersive=True)``.
+
 The fit is in λ, where x is exactly rational; the field E = factor(f) x carries the source's frequency factor
 (i k Z0 for the optics), which is not. The fit is to the whole field, through random projections of it (and any
 observables given): the poles are those the samples see, accurately those near the samples, and spurious ones

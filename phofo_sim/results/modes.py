@@ -54,6 +54,10 @@ class Mode:
         Mechanics in a piezoelectric crystal: the electric potential of the mode, in volts for the displacement as
         normalized (µm), on every region of the mesh. Set by a coupled solve (``mechanics.solve(...,
         piezoelectric=...)``) or by ``piezo.potentials``; None otherwise.
+    permittivities : dict, optional
+        Optics with ``dispersive=True``: ``{region: (ε, ω ∂ε/∂ω)}`` at the mode's own frequency, of the regions whose ε
+        follows it. ``model.for_mode(mode)`` is the model with them, which g0, the mode volume and the heating use.
+        None: ε is that of the model's materials.
     """
 
     physics: Physics
@@ -66,6 +70,7 @@ class Mode:
     normalization: str
     diagnostics: dict[str, Any] = field(default_factory=dict)
     potential: GridFunction | None = None
+    permittivities: dict[str, tuple[complex, complex]] | None = None
 
     @property
     def Q(self) -> float:
@@ -265,7 +270,7 @@ class ModeSet(ShowsTable):
 
     def _diagnostic(self, mode: Mode, name: str) -> Any:
         if name not in mode.diagnostics:
-            mode.diagnostics[name] = self._selectors()[name](self.model, mode)
+            mode.diagnostics[name] = self._selectors()[name](self.model.for_mode(mode), mode)
         return mode.diagnostics[name]
 
     # ------------------------------------------------------------------------------------------ showing
@@ -294,7 +299,8 @@ class ModeSet(ShowsTable):
         lines = [
             mesh_status_line(self.mesh_report),
             f"{self.physics} modes, element order {self.order}: {len(self.modes)} modes"
-            + (f", {len(self.dropped)} dropped" if self.dropped else ""),
+            + (f", {len(self.dropped)} dropped" if self.dropped else "")
+            + (", ε at each mode's own frequency" if self.parameters.get("dispersive") else ""),
             f"  {'#':>3} {'f (' + self.unit() + ')':>12} {'Q':>10} {'residual':>9} {'conv.':>5} {'in PML':>7}  "
             + "".join(f"{name:>16}  " for name in extra)
             + "symmetry",

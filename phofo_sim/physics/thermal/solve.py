@@ -237,7 +237,8 @@ class _Fields:
     def thermo_optic_shift(self, mode: Mode, field: CoefficientFunction) -> complex:
         """The shift dω (rad/s) of an optical mode under a temperature field.
 
-        The shift is -ω ∫ ε (dn/dT / n) ``|E|²`` T / ∫ ``ε|E|²``, outside the PML. Per watt absorbed for a
+        The shift is -ω ∫ ε (dn/dT / n) ``|E|²`` T / ∫ ``ε|E|²``, outside the PML (with ε + ½ ω ∂ε/∂ω in the second
+        integral for a dispersive material: `optical_energy`). Per watt absorbed for a
         response; the mirror images cancel in the ratio. dn/dT is at the bath, or for a response around a heating
         at the local temperature of the heating.
 
@@ -282,7 +283,7 @@ class _Fields:
             (rad/s) for the field with the DOF vector ``values`` (``f @ modes.vectors`` for every thermal mode).
         """
         state = getattr(self, "state", None)
-        model, problem = self.model, self.problem
+        model, problem = self.model.for_mode(mode), self.problem
         mesh, E = model.mesh, mode.field
         with pml_set(mesh, None):
             intensity = (E * Conj(E)).real
@@ -296,9 +297,8 @@ class _Fields:
                 eps = model.materials[region].permittivity
                 dn_dT = thermal.dn_dT if state is None else state.dn_dT(region)
                 v = problem.parts.on(v_all, region)
-                functional += (
-                    eps / np.sqrt(eps) * dn_dT * intensity * v * dx(definedon=mesh.Materials(region), intrules=rule)
-                )
+                weight = eps / np.emath.sqrt(eps) * dn_dT
+                functional += weight * intensity * v * dx(definedon=mesh.Materials(region), intrules=rule)
             with TaskManager():
                 functional.Assemble()
             numerator = functional.vec.FV().NumPy().copy()
@@ -308,8 +308,9 @@ class _Fields:
 def _optical_shift(
     model: Model, mode: Mode, change: Callable[[str], CoefficientFunction | None], order: int
 ) -> complex:
-    """dω (rad/s) of an optical mode for an index change Δn(r): -ω ∫ ε (Δn / n) |E|² / ∫ ε |E|², outside the PML.
+    """dω (rad/s) of an optical mode for an index change Δn(r): -ω ∫ ε (Δn / n) |E|² / `optical_energy`, outside the PML.
     change(region) gives Δn there (a coefficient function), or None for no change."""
+    model = model.for_mode(mode)
     mesh, E = model.mesh, mode.field
     with pml_set(mesh, None):
         intensity = (E * Conj(E)).real
@@ -322,7 +323,7 @@ def _optical_shift(
             eps = model.materials[region].permittivity
             where = mesh.Materials(region)
             numerator += complex(
-                integrate(eps / np.sqrt(eps) * delta * intensity, mesh, order=quadrature, definedon=where)
+                integrate(eps / np.emath.sqrt(eps) * delta * intensity, mesh, order=quadrature, definedon=where)
             )
         return -2 * np.pi * mode.frequency.real * numerator / optical_energy(model, mode)
 

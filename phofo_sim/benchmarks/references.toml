@@ -1482,3 +1482,95 @@ points = [[25.4, 49.0], [29.0, 106.0], [59.2, 209.0], [85.0, 256.0], [154.9, 179
 [[phonon_conductivity.asheghi_1998]]
 thickness_um = 0.42
 points = [[20.0, 30.0], [29.4, 72.0], [56.6, 184.0], [95.3, 198.0], [182.7, 147.0], [302.4, 90.0]]
+
+[lalanne2019_crystal]
+reference = "published simulations: Lalanne et al., JOSA A 36, 686 (2019), doi 10.1364/JOSAA.36.000686 (arXiv 1811.11751)"
+location = "Sec. 3.1 (the crystal), Table 2 (the frequency by seven codes); FMM3's row, extrapolated"
+kind = "simulated"
+what = "optics.solve(dispersive=True): a Drude metal with sharp corners, no PML"
+geometry = "complete: squares of side a/4 on a square lattice a in air, k = (pi/2a, 0), H along the squares"
+materials = "Drude: omega_p a / 2 pi c = 1, gamma = 0.01 omega_p"
+frequency = [0.23107371, -0.0001440087]   # omega a / 2 pi c
+# FMM2 0.23107368 - 0.0001440116i, FEM1 0.23107370 - 0.0001440083i; all seven within 1.4e-5 and, in Im, 0.4%.
+
+# Measured 29 December 2026: smoke 5.3e-5 and 3.2e-3; full 7.7e-6 and 4.8e-4 (the corners at 0.003 a).
+[lalanne2019_crystal.smoke]
+real_rel_tol = 2e-4
+imaginary_rel_tol = 1e-2
+
+[lalanne2019_crystal.full]
+real_rel_tol = 3e-5
+imaginary_rel_tol = 2e-3
+
+[lalanne2019_antenna]
+reference = "published simulations: Lalanne et al., JOSA A 36, 686 (2019), doi 10.1364/JOSAA.36.000686 (arXiv 1811.11751)"
+location = "Sec. 3.3, Fig. 7 (materials, the dipole's place), Table 6 (the cylinder by five codes); FMM3's row, extrapolated"
+kind = "simulated"
+what = "optics.solve(dispersive=True) with a Drude-Lorentz metal and a box PML, optics.ModeVolume, outcoupling.loss_rates"
+geometry = "complete: a cylinder 70 nm across and 65 nm high with sharp rims, on 8 nm of n = 1.5 on gold; the dipole along z in the middle of the film, 25 sqrt(2) nm from the axis"
+materials = "silver: Drude, 2 pi c / omega_p = 138 nm, gamma = 0.0023 omega_p; gold: eps_inf = 6, a Drude and a Lorentz term"
+wavelength_um = [0.663557, 0.0146866]
+volume = [0.63898, 0.04616]               # 10^-4 um^3
+# FEM1: 0.66356 + 0.014687i, 0.6420 + 0.045631i. FMM1: 0.66369 + 0.01480i, 0.645 + 0.0427i. FEM3: 0.6644 + 0.01452i,
+# 0.58 + 0.0400i. FD: 0.6753 + 0.0150i, 0.523 + 0.040i.
+
+# Measured 30 December 2026: smoke 1.8e-3, 1.5e-3, V 3.7% and 6.5%; full 4.2e-4, 3.4e-3, V 1.4e-3 and 3.7%. The size of the
+# elements at the rim sets Re lambda, the box and its PML Im lambda. The balance: 4.2e-5 and 2.4e-5.
+[lalanne2019_antenna.smoke]
+real_rel_tol = 4e-3
+imaginary_rel_tol = 1e-2
+volume_rel_tol = 0.05
+volume_im_rel_tol = 0.1
+balance_tol = 1e-3
+
+[lalanne2019_antenna.full]
+real_rel_tol = 1e-3
+imaginary_rel_tol = 5e-3
+volume_rel_tol = 0.01
+volume_im_rel_tol = 0.05
+balance_tol = 1e-3
+
+[sauvan2013_rod]
+reference = "published simulations: Sauvan et al., PRL 110, 237401 (2013), doi 10.1103/PhysRevLett.110.237401 (arXiv 1304.8110)"
+location = "Fig. 2 and its caption (geometry, wavelength), p. 4 (Drude parameters, mode volume); the spectrum is the circles of Fig. 2b"
+kind = "simulated; the spectrum digitized"
+what = "optics.solve and driven.solve with dispersive=True, optics.ModeVolume of a dispersive metal"
+geometry = "complete: a cylinder 30 nm across and 100 nm long with flat ends, in n = 1.5; the dipole 10 nm from its end, on and along the axis"
+materials = "gold as a Drude metal: eps = 1 - omega_p^2 / (omega^2 + i omega gamma), omega_p = 1.26e16, gamma = 1.41e14 rad/s"
+wavelength_nm = [920, 47]
+volume = [5, -0.4]                        # lambda^3 / 10^4, printed to one digit
+spectrum = [[0.870, 147], [0.905, 346], [0.924, 417], [0.950, 343], [0.970, 251], [1.000, 162], [1.050, 94], [1.200, 44]]
+
+# Measured 29 December 2026: smoke 1.5e-3, 2.9e-3, Re V 8.6%, the spectrum within 1.4%; full 2.6e-3, 2.1e-3, 7.4% and 4.5%.
+# The converged mode is at 917.6 + 46.9i nm (order 4 and a thicker PML: within 0.3 nm), 2.4 nm below the paper's; the
+# spectrum's flanks are off by that shift, which the smoke mesh's own error partly cancels. V is printed to one digit.
+[sauvan2013_rod.smoke]
+real_rel_tol = 4e-3
+imaginary_rel_tol = 1e-2
+volume_rel_tol = 0.1
+spectrum_rel_tol = 0.06
+
+[sauvan2013_rod.full]
+real_rel_tol = 4e-3
+imaginary_rel_tol = 1e-2
+volume_rel_tol = 0.1
+spectrum_rel_tol = 0.06
+
+[sauvan2013_sphere]
+reference = "published: the supplement of Sauvan et al., PRL 110, 237401 (2013), caption of Table S1"
+what = "the exact pole of a dispersive sphere (plasmon_modes.sphere_wavelength), the reference of tests/test_dispersive.py"
+geometry = "a sphere of radius 100 nm in air; the gold of sauvan2013_rod"
+wavelength_um = [0.607, 0.239]
+
+[surface_plasmon]
+reference = "analytic: k^2 = (omega/c)^2 eps(omega) / (1 + eps(omega)) at the complex frequency"
+what = "optics.solve(dispersive=True) at a flat metal face, the gold of sauvan2013_rod at k = pi / 0.18 um"
+
+# Measured 29 December 2026: smoke 4.8e-7 and 7.7e-6; full 1.7e-7 and 3.0e-6 (the box's height).
+[surface_plasmon.smoke]
+real_rel_tol = 5e-6
+imaginary_rel_tol = 5e-5
+
+[surface_plasmon.full]
+real_rel_tol = 1e-6
+imaginary_rel_tol = 1e-5

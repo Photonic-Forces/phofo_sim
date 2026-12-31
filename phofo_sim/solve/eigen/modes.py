@@ -29,11 +29,13 @@ from ...physics.mechanics.records import prestress_record
 from ...physics.mechanics.release import prestress_stress, warn_if_unstable
 from ...physics.mechanics.shape import shape_record
 from ...physics.optics import forms as optical_forms
+from ...physics.optics.dispersion import warn_if_metals_off
 from ...physics.optics.forms import optical_space
 from ...physics.piezo.coupled import coupling_settings
 from ...physics.piezo.electrostatics import Electrodes
 from ...physics.problem import DEFAULT_Q_MIN
 from ...results.modes import Mode, ModeSet
+from .dispersive import check_dispersive, settled_modes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -62,6 +64,7 @@ def solve(
     strict: bool = False,
     prestress: Release | Sequence[float] | None = None,
     piezoelectric: bool | Electrodes = False,
+    dispersive: bool = False,
     **solver_options: Any,
 ) -> ModeSet:
     """The eigenmodes of a Model for one physics: what ``optics.solve`` and ``mechanics.solve`` run.
@@ -102,6 +105,8 @@ def solve(
         Mechanics only: solve the displacement and the electric potential together (physics/piezo/coupled.py).
         True: no electrodes, the outer boundary grounded; or the electrodes and their connection. Each mode gets
         ``mode.potential``.
+    dispersive : bool, default False
+        Optics only: ε at each mode's own frequency (solve/eigen/dispersive.py).
     **solver_options
         For the eigensolver (linalg/eigen.py): ``backend``, the direct solver (``"auto"`` or one of
         ``linalg.direct.BACKENDS``), and ``tolerance``, ARPACK's (1e-8).
@@ -115,8 +120,9 @@ def solve(
     ------
     ValueError
         If `physics` is not ``"optics"`` or ``"mechanics"``; if neither `near` nor `window` is given and the
-        structure has no nominal frequency for this physics; if `prestress` is given for optics; or, with
-        `strict`, if the mesh misses its points-per-wavelength target.
+        structure has no nominal frequency for this physics; if `prestress` is given for optics; with `strict`,
+        if the mesh misses its points-per-wavelength target; or, with `dispersive`, for mechanics, with a window, or
+        without a material that has optical data.
     """
     if physics not in ("optics", "mechanics"):
         raise ValueError(f'physics must be "optics" or "mechanics", not {physics!r}.')
@@ -129,6 +135,8 @@ def solve(
         if not near:
             raise ValueError(f"The structure has no nominal {physics} frequency; give near= (Hz) or window=.")
     order = order or model.settings.order
+    if dispersive:
+        check_dispersive(model, physics, window)
     modes, dropped, runs = [], [], []
     classes = symmetry_classes(model, physics, symmetry)
     for number, symmetry_class in enumerate(classes, start=1):
@@ -144,11 +152,15 @@ def solve(
             options = {"progress": status, **solver_options}
             if runs:  # the classes are alike: the last one's ARPACK solves are the best guess for this one
                 options.setdefault("expected_solves", runs[-1]["solves"])
-            result = problem.solve(near=near, window=window, n_modes=n_modes, q_min=q_min, **options)
+            if dispersive:
+                result, permittivities = settled_modes(model, problem, near, n_modes, q_min, status, options)
+            else:
+                result = problem.solve(near=near, window=window, n_modes=n_modes, q_min=q_min, **options)
+                permittivities = [None] * len(result)
             if stress is not None:
                 warn_if_unstable([*result.eigenvalues, *(entry["eigenvalue"] for entry in result.dropped)], label)
             status("normalizing the modes and measuring their share in the PML")
-            vectors = _normalized(problem, result)
+            vectors = result.vectors if dispersive else normalized_vectors(problem, result)
             for i in range(len(result)):
                 field = grid_function(problem.space, vectors[:, i], result.free_dofs)
                 field, potential = split_potential(problem, field)
@@ -160,11 +172,13 @@ def solve(
                         residual=float(result.residuals[i]),
                         symmetry=dict(symmetry_class),
                         field=field,
-                        pml_share=pml_share(model, physics, field),
+                        pml_share=0.0,
                         normalization="x^H M x = 1" if problem.symmetry == "hermitian" else "x^T M x = 1",
                         potential=potential,
+                        permittivities=permittivities[i],
                     )
                 )
+                modes[-1].pml_share = pml_share(model.for_mode(modes[-1]), physics, field)
                 if potential is not None:
                     modes[-1].diagnostics["piezoelectric"] = "coupled"
                 if stress is not None:
@@ -196,6 +210,10 @@ def solve(
         parameters["piezoelectric"] = dict(
             surfaces=electrodes.surfaces, connection=electrodes.connections, outer=electrodes.outer
         )
+    if dispersive:
+        parameters["dispersive"] = True
+    elif physics == "optics":
+        warn_if_metals_off(model, [mode.frequency for mode in modes], "the mode at")
     if prestress is not None:
         parameters["prestress"] = prestress_record(prestress)
     shape = shape_record(model)
@@ -596,8 +614,21 @@ def split_potential(problem: EigenProblem, field: GridFunction) -> tuple[GridFun
     return displacement, potential
 
 
-def _normalized(problem: EigenProblem, result: EigenResult) -> NDArray[np.complexfloating]:
-    """The eigenvectors scaled to x^T M x = 1 (x^H M x = 1 for a Hermitian problem)."""
+def normalized_vectors(problem: EigenProblem, result: EigenResult) -> NDArray[np.complexfloating]:
+    """The eigenvectors scaled to x^T M x = 1 (x^H M x = 1 for a Hermitian problem).
+
+    Parameters
+    ----------
+    problem : EigenProblem
+        The problem solved.
+    result : EigenResult
+        Its modes.
+
+    Returns
+    -------
+    ndarray of complex
+        The scaled vectors on the free DOF, one column per mode.
+    """
     mass = matvec_on_free_dofs(problem.m.mat, result.free_dofs)  # x -> M x in NGSolve: no copy of the matrix
     vectors = np.array(result.vectors, dtype=complex)
     for i in range(vectors.shape[1]):
@@ -647,3 +678,4 @@ def grid_function(space: FESpace, values: ArrayLike, free_dofs: NDArray[np.integ
 # The names before they were public, kept for scripts that import them.
 _gridfunction = grid_function
 _window = box_window
+_normalized = normalized_vectors

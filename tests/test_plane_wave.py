@@ -202,6 +202,8 @@ def test_a_known_field_gives_the_absorbed_density_and_the_cross_sections(blocks)
         order=1,
         frequencies=np.array([frequency], dtype=complex),
         field=lambda i: CF((0, 0, 0)),
+        dispersive=False,
+        model_at=lambda i: model,
     )
     point = (0.4, 0.5, -0.3)  # in the cube
     assert _at(driven.total_field(response, 0), blocks, point) == pytest.approx(

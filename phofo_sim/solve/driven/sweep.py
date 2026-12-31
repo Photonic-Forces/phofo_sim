@@ -28,10 +28,28 @@ class SweepResponse(ShowsTable):
         The model solved.
     frequencies : ndarray
         The frequencies, in Hz.
+    dispersive : bool
+        Whether each frequency was solved with the ε of the materials at that frequency.
     """
 
     model: Model
     frequencies: NDArray[np.number]
+    dispersive: bool = False
+
+    def model_at(self, i: int) -> Model:
+        """The model as it was solved at ``frequencies[i]``.
+
+        Parameters
+        ----------
+        i : int
+            The index of the frequency.
+
+        Returns
+        -------
+        Model
+            With ``dispersive=True`` the model with the ε at that frequency (``Model.at``); else the model itself.
+        """
+        return self.model.at(self.frequencies[i]) if self.dispersive else self.model
 
     def __len__(self) -> int:
         return len(self.frequencies)
@@ -49,7 +67,7 @@ class SweepResponse(ShowsTable):
         list of str
             The two lines.
         """
-        return [mesh_status_line(self.model.report), title]
+        return [mesh_status_line(self.model.report), title + (", ε at each frequency" if self.dispersive else "")]
 
 
 def step(i: int, count: int) -> str:

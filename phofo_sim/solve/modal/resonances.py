@@ -11,7 +11,7 @@ from ...linalg.operators import matvec_on_free_dofs
 from ...messages import ShowsTable, mesh_status_line
 from ...units import FREQUENCY_UNITS, frequency_unit, quality_factor
 from .aaa import set_valued_aaa
-from .project import _vector, energy_norms
+from .project import _vector, energy_norms, require_one_permittivity
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -225,7 +225,13 @@ def aaa(
     -------
     Resonances
         The poles, sorted by frequency, with the residue of the whole field at each.
+
+    Raises
+    ------
+    ValueError
+        If the response was solved with ``dispersive=True``: it is then no rational function of λ with these residues.
     """
+    require_one_permittivity(response, "modal.aaa")
     rows = np.random.default_rng(seed).standard_normal((projections, len(response.free_dofs))) * (1 + 1j)
     if observables is not None:
         rows = np.vstack([np.atleast_2d(observables), rows])

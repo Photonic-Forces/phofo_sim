@@ -284,6 +284,121 @@ changes the shape, so dω̃/ω̃ is complex: TM₅ −0.032722 − 0.001795i and
   the core), so its photoelastic term was −0.61 for −0.31; the moving-boundary terms passed, as they feel the faces
   only. `mie_sphere._displacement` sets all regions through one MaterialCF.
 
+## Coupling with a dispersive metal
+
+29 December 2026 (office desktop; tests/test_g0_metal.py). The dipole plasmon of a sphere (radius 0.5 µm, ε = -2.6 + 0.1i at
+the mode, ω ∂ε/∂ω = 2 (1 - ε) as a Drude metal without loss; the PML 2 µm thick from 1 µm, strength 3j) under a dilation.
+The mode follows from k = K(ε) / R with K the root of the Mie resonance condition, and ε follows the frequency, so
+
+d ln k = (-d ln R + a Δε) / (1 - a ω ∂ε/∂ω), a = ∂ ln K / ∂ε,
+
+with Δε = -ε² (p11 + 2 p12) d ln R of the strain (p11 = 0.12, p12 = 0.27, any numbers). No integral of the field enters.
+
+| dω̃/ω̃ | elements, order | moving boundary, volume | moving boundary, surface | photoelastic | dispersion's share |
+| --- | --- | --- | --- | --- | --- |
+| exact | | −0.17507 − 0.00253i | the same | 0.51104 − 0.02669i | 0.82493 − 0.00253i |
+| solved | 963, 3 | −0.17471 − 0.00251i | −0.1662 − 0.0016i | 0.51109 − 0.02661i | 0.82500 − 0.00240i |
+| solved | 963, 4 | −0.17505 − 0.00253i | −0.1723 − 0.0024i | 0.51102 − 0.02666i | 0.82488 − 0.00248i |
+| solved | 2111, 4 | −0.17506 − 0.00253i | −0.17497 − 0.00253i | 0.51103 − 0.02666i | 0.82490 − 0.00248i |
+| before | 2111, 4 | −0.9998 − 0.0003i | +3.69 − 0.63i | 2.91 + 0.26i | 0 |
+
+- **Without the dispersion** the moving boundary is -1 for every sphere: at a fixed ε a dilation scales the mode. How far
+  off that is for gold, from the same condition with a Drude ε(ω) (ε∞ 9.5, ħω_p 8.95 eV, ħγ 69 meV) in air: d ln ω / d ln R
+  is −0.004, −0.015, −0.057, −0.095 and −0.40 at radii of 10, 20, 40, 60 and 80 nm.
+- **Two mistakes** showed up here, both without effect for a positive, real ε. The surface form took 1/ε of the metal as
+  1 when seen from its neighbour. The photoelastic term conjugated ε² with the motion, which turned its phase.
+- **The conjugated products of the real g0** are not exact for so leaky a mode (Q 2 at the fixed ε): its photoelastic term is
+  0.585, its surface form −0.201. For a plasmon take ``dissipative=True``: ``g_omega`` is over the norm of the mode.
+- **Not covered**: what strain does to the ε of a metal (`Gold` and `Aluminium` have no photoelastic constants). The mode
+  itself was solved with ε at one frequency here; with ε(ω) it is in the next section.
+
+## Modes and spectra with ε(ω)
+
+29 December 2026 (office desktop; tests/test_dispersive.py, and longer runs of the same models). ``optics.solve(...,
+dispersive=True)`` and ``driven.solve(..., dispersive=True)`` against the exact sphere, ε following the frequency in both.
+
+**Result: pass.** The dipole plasmon of a Drude sphere (radius 0.5 µm, ε∞ = 1, 3% damping, ε = -2.50 - 0.17i at the mode; an
+octant, the PML 2 µm thick from 1 µm, strength 3j) against the root of the Mie resonance condition with ε at the complex
+frequency of the root itself, 41.44195 - 1.63788i THz, Q 12.651:
+
+| elements, order | unknowns | f (THz) | Q | error of the complex frequency |
+| --- | --- | --- | --- | --- |
+| 963, 2 | 9,012 | 41.4124 | 12.877 | 1.0e-3 |
+| 963, 3 | 23,496 | 41.4394 | 12.648 | 6.3e-5 |
+| 963, 4 | 48,535 | 41.4424 | 12.657 | 2.0e-5 |
+| 2484, 3 | 60,880 | 41.4411 | 12.648 | 2.1e-5 |
+
+- **The start hardly matters, within about 5%.** From 0.95, 0.96, 1.04 and 1.05 times the frequency the same mode comes out, to
+  1e-7. From 0.93 and 1.08 the first solve, with ε at that frequency, has no plasmon near it: it finds static fields
+  only, and says so.
+- **Measured data.** A gold sphere of radius 50 nm in ε = 1.777, Johnson & Christy's ε continued to the complex frequency to
+  first order, in the solve and in the Mie condition alike: 526.6635 - 56.9902i THz (569 nm, Q 4.62), solved to 3.1e-6
+  (92,712 unknowns, order 3). This tests the solve, not the continuation. What the continuation costs is known for a Drude
+  metal only, which has ε at both: 0.3% of the frequency at Q 10.9. It goes as 1/Q², so expect 1 to 2% at Q 4.6.
+- **The coupling to it.** The shift of the Drude plasmon under a dilation, from the ε of the mode, is that of the exact poles of
+  a smaller and a larger sphere within 5e-3.
+
+The spectrum of that gold sphere in water, gold and water each with the ε of its data at each wavelength, against the Mie
+series with the same ε (a quarter model, 111,488 unknowns, order 3, one mesh):
+
+| λ (µm) | Q_abs, Mie | error | Q_ext, Mie | error | Q_abs with ε of 0.53 µm throughout |
+| --- | --- | --- | --- | --- | --- |
+| 0.45 | 2.0611 | −1.7e-5 | 3.1126 | −0.7e-5 | +1.4% |
+| 0.50 | 2.2895 | −0.9e-5 | 3.3726 | −0.3e-5 | +5.0% |
+| 0.53 | 2.6294 | −1.2e-5 | 4.9784 | −0.7e-5 | the same |
+| 0.56 | 2.5685 | +0.9e-5 | 6.7620 | +1.1e-5 | +12% |
+| 0.60 | 1.3721 | +6.6e-5 | 5.5436 | +4.0e-5 | 2.3 times |
+| 0.70 | 0.1670 | −8.1e-5 | 1.3557 | −5.4e-5 | 22 times |
+
+**Against papers, and a flat face** (`plasmon_modes`; the values and where they were read: BENCHMARK_DATA.md, Part 10):
+
+| case | reference | phofo_sim, full level | difference |
+| --- | --- | --- | --- |
+| crystal of metal squares, ωa/2πc | 0.23107371 - 0.00014401i (Lalanne 2019, seven codes) | 0.23107193 - 0.00014408i | 7.7e-6; Im 4.8e-4 |
+| silver cylinder on 8 nm of polymer on gold, 2πc/ω̃ (µm) | 0.663557 + 0.0146866i (Lalanne 2019, FMM3) | 0.663833 + 0.014736i | 4.2e-4; Im 3.4e-3 |
+| its mode volume in the gap (10⁻⁴ µm³) | 0.6390 + 0.0462i (FMM3), 0.6420 + 0.0456i (FEM1) | 0.6381 + 0.0445i | Re 1.4e-3; Im 3.7% |
+| gold rod 30 × 100 nm in n = 1.5, 2πc/ω̃ (nm) | 920 + 47i (Sauvan 2013) | 917.6 + 46.9i | 2.6e-3; Im 2.1e-3 |
+| its mode volume 10 nm from the end (λ³/10⁴) | 5 - 0.4i | 5.37 - 0.33i | Re 7% |
+| a dipole's power there, 870 to 1200 nm, a driven sweep | Fig. 2b, 44 to 417 | 43.6 to 416.5 | within 4.5% |
+| gold sphere of radius 100 nm, 2πc/ω̃ (µm) | 0.607 + 0.239i (Sauvan's supplement) | the exact root: 0.60698 + 0.23911i | all digits |
+| plasmon of a flat gold face, f (THz) | 759.77640 - 2.135788i (exact) | 759.77653 - 2.135794i | 1.7e-7; Im 3.0e-6 |
+
+- **The rod's 2.4 nm are not explained.** The mode is at 917.9 + 46.9i with more medium and a thicker PML and at 917.7 + 46.9i at
+  order 4, so it is not our mesh; the paper gives neither its accuracy nor its resolution. The sweep is off by as much: above
+  Fig. 2b on the short side (+4.5% at 870 nm), below it on the long side (-3%), equal at the top (0.1%). At smoke level the
+  sweep is within 1.4%, which is partly luck: the coarser mesh has its mode 1 nm higher.
+- **Im Ṽ** is -0.33 where the paper prints -0.4: outside its last digit by 0.02.
+- **The antenna** (30 December 2026): silver is a Drude metal, gold has a Lorentz term as well (``Drude(lorentz=...)``). The
+  elements at the sharp lower rim of the cylinder set Re λ̃: at order 2 it is 0.66479 µm with 2 nm there and 0.66418 with 1
+  nm, which extrapolates to 0.66357; at order 3 it is 0.66379 with 0.7 nm. The box and its PML set Im λ̃: 0.014748 with the PML from
+  150 nm, 0.014693 (4e-4 off) from 200 nm and 400 nm thick; a larger box at order 2 moves Re λ̃ by 2.5e-4. Im Ṽ stayed 3 to 6%
+  low in every run: it takes up the PML's error the most, as `ModeVolume` warns. Ṽ is taken at 45° to the mode, an angle the
+  paper shows for its cube and does not print for the cylinder (BENCHMARK_DATA.md); on the mode's axis it is half as large.
+- **Sharp corners** set the crystal's error: 5.3e-5 with elements of 0.01a at the corners, 7.7e-6 with 0.003a.
+
+**Where the light of a plasmon goes** (`outcoupling.loss_rates`, 30 December 2026). Its energy now has ε + ω ∂ε/∂ω, and the light
+absorbed in each region is a part of κ. The parts add up to κ = 4π |Im f|, which no choice in the split can bring about by itself:
+
+| case | parts over κ | the split, against the exact one |
+| --- | --- | --- |
+| a standing wave in a Drude medium, ε = 3.34, the field set (order 3) | 1 - 2.3e-4; 1.50 without ω ∂ε/∂ω | absorbed κ/2π 1331.7 GHz, exact 1331.8 |
+| plasmon of a Drude sphere of radius 20 nm, Q 39 (order 3) | 1.000 | absorbed 9.47 to 9.56 THz, exact 9.54; radiated 5.55 to 5.47, exact 5.58 |
+| the antenna above, full level | 1 + 2.4e-5 | 48% absorbed in the gold, 8% in the silver, 44% leaves; no reference |
+
+The exact split of the sphere is from its Mie poles: κ without damping is what it radiates, the rest of κ what it absorbs. The
+two values are for a ramp of 80 and 120 nm. For a mode of low Q the split depends on where the box ends (a 50 nm
+sphere, Q 8: 6.2 to 6.7 THz absorbed), since the light on its way out counts as energy; the sum does not.
+
+- **Periodic cells and ports** are checked with a film of a Drude material on silica (R and T of the transfer matrix within
+  5e-3 at smoke, order 3) and with a silicon strip (the port's mode as of the model made at that frequency, 1e-9).
+- **Several modes.** Five modes of a silicon strip in a metal box, 201 to 277 THz, each settle at silicon's ε at their own
+  frequency: solving the model made with that ε gives the same frequency to 1e-6. One ε for all puts them up to 1.2% off.
+- **Without** ``dispersive=True`` nothing changes: modes, cross sections, a periodic cell and a port give the numbers of the code
+  before it, to 2e-11 or better.
+- **A linearized solve was tried and dropped.** With ε's slope in the pencil the plasmon would be found from any start, but the
+  modes nearest it were then the metal surface's own, at the scale of the mesh (Q near f/γ, no light in the PML), and the
+  plasmon was not among the three asked for.
+
 ## Complex coupling: what g_κ needs
 
 **Result: three rules, from the desktop and from 222 runs on a workstation.** Three errors set g_κ, and Q shows none of

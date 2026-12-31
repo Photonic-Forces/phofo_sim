@@ -80,6 +80,7 @@ class Aluminium(DispersiveSolid):
 
     label, dispersion, thermal_sets = "Al", ALUMINIUM, ALUMINIUM_THERMAL_SETS
     elastic_sets, static_dielectric = ALUMINIUM_ELASTIC_SETS, CONDUCTOR
+    is_metal = True
 
     def _expansion(self) -> tuple[Callable, str]:
         return ALUMINIUM_EXPANSION.alpha("Al"), f"below 293 K NBS Monograph 29, Table 2.1; above, {TPRC_METALS}"

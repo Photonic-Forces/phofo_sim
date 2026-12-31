@@ -14,6 +14,30 @@ VALIDATION.md, "Faster paths of 7 December 2026".
 
 ## Unreleased
 
+- **changes results** (30 December 2026) `outcoupling.loss_rates` counts the light absorbed in a region with a complex ε, as
+  a part of its own (``"absorbed in <region>"``). It was left out, so the parts did not add up to κ, `share` was a share of
+  the light that leaves only, and `without` took the absorption for a part of every loss. The κ of each channel and wall
+  is unchanged. For a mode solved with ``dispersive=True`` the stored energy has ε + ω ∂ε/∂ω: with ε alone the energy in a
+  metal is negative. Without an absorbing material nothing changes.
+
+- **changes results** (29 December 2026) The real g0 and the thermo-optic shift take the dispersion of a material into
+  account: the energy of the mode they divide by has ε + ½ ω ∂ε/∂ω (``Material.dispersion``), as the complex coupling
+  and the mode volume had. `Gold` and `Aluminium` have ω ∂ε/∂ω from their data (was 0), so for them the complex coupling
+  and the mode volume change too. For the plasmon of a small metal sphere under a dilation dω/ω is -0.175, as the exact
+  answer, where it was -1; for gold spheres of 60 to 10 nm radius it was 10 to 270 times too large. Without a metal or
+  a dispersion of your own nothing changes.
+
+- **changes results** (29 December 2026) The surface form of g0's moving boundary (``g_mb_surface``, the check beside the
+  volume form) takes 1/ε of a region with a negative ε as it is; seen from its neighbour it was taken as 1, which gave
+  the wrong sign for a metal. The volume form, the value used, did not have this.
+
+- **changes results** (29 December 2026) The photoelastic and electro-optic terms of g0 no longer conjugate ε² with the
+  mechanical motion. It turned the phase of the terms of a lossy material (complex ε) by 4 Im ε / Re ε, which moves
+  g_κ; for a real ε nothing changes.
+
+- **changes results** (29 December 2026) The thermo-optic shift of a material with a real, negative ε (a metal without
+  loss) and a dn/dT is a number; it was nan. A complex ε, as that of `Gold` and `Aluminium`, did not have this.
+
 - **changes results** (24 December 2026) `Gold`, `Aluminium`, `FusedSilica`, `Sapphire` and `SiliconNitride` are solids:
   they have E and ν (sapphire its stiffness) beside their light and heat, where only the separate `electrode_metal`,
   `thermal_oxide` and `sapphire_crystal` had them. A region of one now moves in the mechanics, is clamped on its `outer`

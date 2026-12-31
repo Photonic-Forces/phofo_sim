@@ -1,4 +1,4 @@
-"""Optical constants in the visible and near infrared: the dispersion of each material, with its source and range.
+r"""Optical constants in the visible and near infrared: the dispersion of each material, with its source and range.
 
 The data are those of the refractiveindex.info database (public domain, CC0), read from its files on 11 December
 2026, each with the paper it comes from. Two kinds:
@@ -14,22 +14,228 @@ The data are those of the refractiveindex.info database (public domain, CC0), re
 Outside the range of its data a dispersion raises. A material's `permittivity` is ε = (n + ik)² at one wavelength
 (the material's own), with the time dependence exp(-iωt): k > 0 absorbs.
 
+Every material whose ε follows the frequency (``Material.optical_data``) holds an `OpticalData`: a `Dispersion` of this
+file, a `DrudeModel`, or one that a material's own file makes (silicon, a small gold sphere). ``at(frequency)`` gives ε
+and ω ∂ε/∂ω at a frequency in Hz, which may be complex, as that of a mode with loss. Data exist at real frequencies only.
+There ε is continued to the complex frequency f = f' + i f'' to first order,
+
+.. math::
+
+    \varepsilon(f' + i f'') \approx \varepsilon(f') + i \frac{f''}{f'} \, \omega \frac{\partial \varepsilon}{\partial \omega}(f'),
+
+whose error is of the order of (f''/f')² = 1/(2Q)². Taking ε(f') instead leaves out how a decaying field drives the
+metal: the plasmon of a gold-like sphere of 50 nm then has a Q of 1.5, where the exact one is 10.9 and this gives 10.8.
+A formula in ω, as the Drude model, is evaluated at the complex frequency itself.
+
 The cross-checks against the papers' values are in phofo_sim/benchmarks/BENCHMARK_DATA.md, "Materials for heat in
 time and nanoparticles".
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
 import numpy as np
+
+from ..units import SPEED_OF_LIGHT
 
 KINDS = ("formula 1", "formula 2", "formula 5", "table")
 """The kinds of `Dispersion`: the database's formulas 1, 2 and 5, and a table (module docstring)."""
 
 
+OPTICAL_DATA_KINDS: dict[str, type[OpticalData]] = {}
+"""Every kind of `OpticalData` by its class name: a run folder keeps the data of a material as this name and its fields."""
+
+
+class OpticalData:
+    """The ε against the frequency: what a material's ``optical_data`` is. A subclass is a dataclass that gives `real_axis`.
+
+    Attributes
+    ----------
+    name : str
+        The material and the data set, for messages.
+    limits : (float, float)
+        The vacuum wavelengths it holds for, in µm.
+    """
+
+    name: str
+    limits: tuple[float, float]
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        super().__init_subclass__(**options)
+        OPTICAL_DATA_KINDS[cls.__name__] = cls
+
+    def real_axis(self, wavelength: float) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a real wavelength.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+        """
+        raise NotImplementedError
+
+    def at(self, frequency: complex) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a frequency, continued to a complex one to first order (module docstring).
+
+        Parameters
+        ----------
+        frequency : complex
+            The frequency, in Hz; Im f < 0 for a field that decays in time.
+
+        Returns
+        -------
+        tuple of complex
+            The ε at that frequency, and ω ∂ε/∂ω at its real part.
+
+        Raises
+        ------
+        ValueError
+            If the real part of the frequency is not positive, or its wavelength is outside `limits`.
+        """
+        frequency = complex(frequency)
+        if not frequency.real > 0:
+            raise ValueError(f"{self.name}: no data at the frequency {frequency:.4g} Hz.")
+        permittivity, slope = self.real_axis(SPEED_OF_LIGHT / frequency.real * 1e6)
+        if frequency.imag:
+            permittivity = permittivity + 1j * frequency.imag / frequency.real * slope
+        return permittivity, slope
+
+    def record(self) -> dict[str, Any]:
+        """What a run folder keeps of the data, for `optical_data_from_record`.
+
+        Returns
+        -------
+        dict
+            The class name under ``"class"``, and the fields.
+        """
+        return {"class": type(self).__name__, **asdict(self)}
+
+
+def optical_data_from_record(record: dict[str, Any] | None) -> OpticalData | None:
+    """The optical data that `OpticalData.record` described.
+
+    Parameters
+    ----------
+    record : dict or None
+        The record.
+
+    Returns
+    -------
+    OpticalData or None
+        The data; None for None.
+    """
+    if record is None:
+        return None
+    values = {k: v for k, v in record.items() if k != "class"}
+    for key, value in values.items():
+        if isinstance(value, dict) and "class" in value:
+            values[key] = optical_data_from_record(value)
+        elif key == "limits" or (key == "data" and record.get("kind") != "table"):
+            values[key] = tuple(value)
+    return OPTICAL_DATA_KINDS[record["class"]](**values)
+
+
+@dataclass(frozen=True)
+class DrudeModel(OpticalData):
+    r"""The Drude model of a metal, with Lorentz terms for its bound electrons if given; time dependence exp(-iωt).
+
+    .. math::
+
+        \varepsilon(f) = \varepsilon_\infty - \frac{f_p^2}{f^2 + i f \gamma}
+            + \sum_j \frac{\Delta\varepsilon_j f_j^2}{f_j^2 - f^2 - i f \gamma_j}
+
+    Exact at a complex frequency too.
+
+    Parameters
+    ----------
+    eps_inf : float
+        The part of the bound electrons, ε∞, beside that of `lorentz`.
+    plasma_frequency : float
+        The plasma frequency: f_p = ω_p / 2π, in Hz.
+    damping : float
+        The collision rate, γ / 2π, in Hz.
+    name : str, default "Drude model"
+        For messages.
+    limits : (float, float), default (0, inf)
+        The vacuum wavelengths it is used at, in µm.
+    lorentz : tuple of (float, float, float), default ()
+        The Lorentz terms, each (Δε, f_j, γ_j): its part of ε at zero frequency, its resonance ω_j / 2π and its damping
+        γ_j / 2π, both in Hz.
+
+    Raises
+    ------
+    ValueError
+        If a Lorentz term is not three numbers, its resonance is not positive or its damping is negative.
+    """
+
+    eps_inf: float
+    plasma_frequency: float
+    damping: float
+    name: str = "Drude model"
+    limits: tuple[float, float] = (0.0, float("inf"))
+    lorentz: tuple[tuple[float, float, float], ...] = ()
+
+    def __post_init__(self) -> None:
+        terms = tuple(tuple(float(value) for value in term) for term in self.lorentz)  # lists, from a run folder
+        for term in terms:
+            if len(term) != 3 or not term[1] > 0 or term[2] < 0:
+                raise ValueError(
+                    f"{self.name}: a Lorentz term is (Δε, resonance in Hz, damping in Hz), with a positive resonance and "
+                    f"a damping of 0 or more, not {term}."
+                )
+        object.__setattr__(self, "lorentz", terms)
+
+    def at(self, frequency: complex) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a frequency, real or complex.
+
+        Parameters
+        ----------
+        frequency : complex
+            The frequency, in Hz.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω, both at that frequency.
+        """
+        f = complex(frequency)
+        if not f.real > 0:
+            raise ValueError(f"{self.name}: no ε at the frequency {f:.4g} Hz.")
+        square = f * (f + 1j * self.damping)
+        electrons = self.plasma_frequency**2 / square
+        permittivity = self.eps_inf - electrons
+        slope = electrons * f * (2 * f + 1j * self.damping) / square
+        for strength, resonance, damping in self.lorentz:
+            below = resonance**2 - f * (f + 1j * damping)
+            permittivity += strength * resonance**2 / below
+            slope += strength * resonance**2 * f * (2 * f + 1j * damping) / below**2
+        return permittivity, slope
+
+    def real_axis(self, wavelength: float) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a real wavelength.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+        """
+        return self.at(SPEED_OF_LIGHT / wavelength * 1e6)
+
+
 @dataclass(frozen=True, eq=False)
-class Dispersion:
+class Dispersion(OpticalData):
     """The index n and k of a material against the wavelength: a formula or a table, with its source and range.
 
     Two dispersions are equal only if they are the same object, and one can be a key of a dict: a table is an
@@ -116,6 +322,52 @@ class Dispersion:
             The relative permittivity; real for a formula.
         """
         return self.nk(wavelength) ** 2
+
+    def real_axis(self, wavelength: float) -> tuple[complex, complex]:
+        """The ε and ω ∂ε/∂ω at a real wavelength: `permittivity` and `slope`.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        tuple of complex
+            The ε and ω ∂ε/∂ω.
+        """
+        return self.permittivity(wavelength), self.slope(wavelength)
+
+    def slope(self, wavelength: float) -> complex:
+        """The dispersion ω ∂ε/∂ω = -λ ∂ε/∂λ at a wavelength (``Material.dispersion``).
+
+        Of a formula it is the derivative. Of a table it is taken at the rows, by second-order differences of ε in ln λ,
+        and is linear between them: the slope of the interpolated index itself jumps at every row. For gold it is
+        within 13% of a Drude model's from 0.65 to 1.55 µm.
+
+        Parameters
+        ----------
+        wavelength : float
+            The vacuum wavelength, in µm.
+
+        Returns
+        -------
+        complex
+            The dispersion, dimensionless; real for a formula.
+
+        Raises
+        ------
+        ValueError
+            If `wavelength` is outside the range of the data.
+        """
+        self.nk(wavelength)  # raises outside the range
+        if self.kind == "table":
+            table = np.asarray(self.data)
+            x = np.log(table[:, 0])
+            slopes = -np.gradient((table[:, 1] + 1j * table[:, 2]) ** 2, x)
+            return complex(np.interp(np.log(wavelength), x, slopes))
+        low, high = max(wavelength * (1 - 1e-4), self.limits[0]), min(wavelength * (1 + 1e-4), self.limits[1])
+        return -(self.permittivity(high) - self.permittivity(low)) / np.log(high / low)
 
 
 _JOHNSON_CHRISTY_GOLD = np.array(
