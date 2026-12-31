@@ -97,8 +97,7 @@ result, and the check is recorded:
   [validation/record](validation/record/), with its row in the summary of [VALIDATION.md](VALIDATION.md); then
   `python docs/validation.py` writes the contents of VALIDATION.md again. The row's status is one of the words the
   summary defines (*pass*, *explained*, *open*, *not reproduced*) and nothing else; a remark goes in the column
-  "agreement". `pytest tests/test_validation_record.py` checks this in a second. The site is only built after the
-  merge.
+  "agreement". `pytest tests/test_validation_record.py` checks this in a second.
 
 **Build the documentation** after changing a docstring, a notebook or the validation record, if you can:
 
@@ -111,7 +110,8 @@ python -m sphinx -b html docs docs/_build/html
 ```
 
 The build runs the example notebooks that changed. Set `PHOFO_SIM_DOCS_NOTEBOOKS=off` to build without running
-them.
+them. The checks of a pull request build the site like that, with `-W --keep-going`: a warning, such as a link that
+leads nowhere, fails the check.
 
 The site on GitHub does not run the notebooks. It takes their output from the branch `tutorial-output`, which holds
 only the copies that a build leaves in `docs/tutorial/`; a notebook that changed since its last run shows its code

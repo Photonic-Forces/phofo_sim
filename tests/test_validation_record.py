@@ -29,7 +29,7 @@ def test_the_contents_list_every_section():
 def test_the_site_can_show_the_record(tmp_path):
     """The documentation's build writes its pages from the record, and stops at a status the summary does not define.
 
-    The checks of a pull request do not build the documentation, so it would only fail after the merge.
+    This finds it in a second, without building the documentation.
     """
     validation.write(tmp_path)
     assert (tmp_path / "record.md").exists()
